@@ -1,0 +1,11 @@
+# Contains your personal Google Apps Script ID — do not commit
+.clasp.json
+
+# Word docs (PRD available as .txt)
+*.docx
+
+# macOS
+.DS_Store
+
+# Node
+node_modules/

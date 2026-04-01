@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { height: 100%; }
+
+    :root {
+      --orange: #fc8019;
+      --orange-dim: rgba(252,128,25,0.10);
+      --bg: #f5f3ef;
+      --surface: #ffffff;
+      --border: rgba(0,0,0,0.09);
+      --text: #1a1814;
+      --muted: #6b6560;
+      --green: #1a8a4a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --blue: #1a6ecf;
+      --green-bg: #d1fae5;
+      --amber-bg: #fef3c7;
+      --red-bg:   #fee2e2;
+    }
+
+    body {
+      font-family: 'Google Sans', Roboto, Arial, sans-serif;
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      background: var(--text);
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .topbar-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+    .topbar-title span { color: var(--orange); }
+    .user-badge { display: flex; align-items: center; gap: 8px; font-size: 11px; color: rgba(255,255,255,0.7); }
+    .role-pill {
+      background: var(--orange); color: #fff; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.08em; padding: 2px 8px; border-radius: 20px; text-transform: uppercase;
+    }
+
+    /* ── Distribution bar ── */
+    .dist-panel {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      flex-shrink: 0;
+    }
+    .dist-row { display: flex; gap: 10px; align-items: center; }
+    .dist-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--muted); width: 44px; flex-shrink: 0;
+    }
+    .dist-bar-wrap { flex: 1; height: 7px; background: #e5e0d8; border-radius: 20px; overflow: hidden; }
+    .dist-bar { height: 100%; border-radius: 20px; transition: width 0.5s ease; }
+    .dist-bar.top  { background: var(--orange); }
+    .dist-bar.core { background: var(--green); }
+    .dist-bar.low  { background: var(--red); }
+    .dist-pct { font-size: 11px; font-weight: 700; width: 32px; text-align: right; flex-shrink: 0; }
+    .dist-target { font-size: 10px; color: var(--muted); width: 40px; flex-shrink: 0; }
+    .dist-status { font-size: 13px; width: 16px; flex-shrink: 0; }
+    .dist-counts { display: flex; gap: 14px; margin-top: 7px; font-size: 11px; color: var(--muted); }
+    .dist-counts strong { color: var(--text); }
+
+    /* ── Scope toggle ── */
+    .scope-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .scope-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-right: 4px; }
+    .scope-btn {
+      padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1.5px solid var(--border);
+      background: var(--bg); color: var(--muted);
+      transition: all .15s;
+    }
+    .scope-btn:hover { border-color: var(--orange); color: var(--orange); }
+    .scope-btn.active {
+      background: var(--orange); color: #fff; border-color: var(--orange);
+    }
+    .scope-count {
+      margin-left: auto; font-size: 11px; color: var(--muted);
+    }
+    .scope-count strong { color: var(--text); }
+
+    /* ── Span filter bar ── */
+    .span-filter-bar {
+      background: #faf8f5; border-bottom: 1px solid var(--border);
+      padding: 6px 18px; display: flex; align-items: center; gap: 6px;
+      flex-shrink: 0; flex-wrap: wrap;
+    }
+    .sf-label { font-size: 10px; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+    .sf-sel {
+      font-size: 11px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px;
+      background: var(--surface); color: var(--text); cursor: pointer;
+      font-family: 'Google Sans', Roboto, Arial, sans-serif; transition: border-color .15s;
+    }
+    .sf-sel:focus { outline: none; border-color: var(--orange); }
+    .sf-sel.active { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); }
+    .sf-direct-sel {
+      padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      cursor: pointer; transition: all .15s; max-width: 180px;
+    }
+    .sf-direct-sel:focus { outline: none; border-color: var(--blue); }
+    .sf-direct-sel.active { border-color: var(--blue); background: #eff6ff; color: var(--blue); }
+    .sf-count { font-size: 11px; color: var(--muted); margin-left: 4px; }
+    .sf-clear { background: none; border: none; color: var(--red); font-size: 11px; font-weight: 600; cursor: pointer; padding: 0 2px; }
+    .sf-clear:hover { text-decoration: underline; }
+
+    /* ── Emulate bar ── */
+    .emulate-bar {
+      background: #1a1814; border-bottom: 1px solid rgba(255,255,255,.1);
+      padding: 8px 18px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .emulate-bar label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.6); white-space: nowrap; }
+    .emulate-bar select {
+      flex: 1; font-size: 12px; border: 1px solid rgba(255,255,255,.2);
+      border-radius: 6px; padding: 5px 8px; background: rgba(255,255,255,.08);
+      color: #fff; cursor: pointer; font-family: 'Google Sans', Roboto, Arial, sans-serif;
+    }
+    .emulate-bar select option { background: #1a1814; color: #fff; }
+    .emulate-bar select:focus { outline: none; border-color: var(--orange); }
+
+    /* ── Emulate active banner ── */
+    .emulate-banner {
+      background: #7c3aed; color: #fff;
+      padding: 7px 18px; display: flex; align-items: center; gap: 10px;
+      font-size: 12px; font-weight: 600; flex-shrink: 0;
+    }
+    .emulate-banner .role-badge {
+      background: rgba(255,255,255,.2); padding: 1px 8px; border-radius: 20px;
+      font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .emulate-banner .stop-btn {
+      margin-left: auto; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3);
+      color: #fff; padding: 3px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      cursor: pointer; transition: background .15s;
+    }
+    .emulate-banner .stop-btn:hover { background: rgba(255,255,255,.25); }
+
+    /* ── HRBP Manager picker ── */
+    .mgr-picker {
+      background: var(--amber-bg); border-bottom: 1px solid #fde68a;
+      padding: 9px 18px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .mgr-picker label { font-size: 11px; font-weight: 700; color: var(--amber); white-space: nowrap; }
+    .mgr-picker select { flex: 1; font-size: 12px; border: 1px solid #fcd34d; border-radius: 6px; padding: 4px 8px; background: #fff; max-height: 80px; }
+    .mgr-picker button { padding: 5px 12px; background: var(--amber); color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+    /* ── Employee table ── */
+    .table-wrap { flex: 1; overflow-y: auto; padding: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    thead { position: sticky; top: 0; z-index: 5; }
+    thead th {
+      background: #f0ece6; border-bottom: 2px solid var(--border);
+      padding: 8px 10px; text-align: left; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
+    }
+    thead th.th-rating { text-align: center; }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:nth-child(even) { background: #faf8f5; }
+    tbody tr:hover { background: var(--orange-dim); }
+    tbody td { padding: 7px 10px; vertical-align: middle; }
+    .td-name { font-weight: 600; max-width: 160px; }
+    .td-desig { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .td-dept { font-size: 11px; color: var(--muted); max-width: 100px; }
+    .td-mgr { font-size: 11px; color: var(--muted); max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .td-prev { font-size: 11px; color: var(--blue); font-weight: 600; text-align: center; }
+    .td-rating { text-align: center; }
+
+    select.rating-sel {
+      padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 12px; font-weight: 600; background: var(--surface);
+      cursor: pointer; width: 72px; transition: border-color 0.15s;
+    }
+    select.rating-sel:focus { outline: none; border-color: var(--orange); }
+    select.rating-sel.rated { border-color: var(--orange); color: var(--orange); }
+    select.rating-sel.locked { background: #e5e7eb; color: #9ca3af; cursor: not-allowed; }
+
+    .override-badge {
+      display: inline-block; font-size: 9px; font-weight: 700;
+      background: var(--amber-bg); color: var(--amber);
+      border-radius: 3px; padding: 1px 4px; margin-left: 4px; vertical-align: middle;
+    }
+    .locked-badge {
+      display: inline-block; font-size: 9px; font-weight: 700;
+      background: #e5e7eb; color: #6b7280;
+      border-radius: 3px; padding: 1px 4px; margin-left: 4px;
+    }
+
+    /* ── Bottom bar ── */
+    .bottombar {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 10px 18px; display: flex; align-items: center;
+      justify-content: space-between; flex-shrink: 0; gap: 12px;
+    }
+    .submit-meta { font-size: 11px; color: var(--muted); }
+    .submit-meta strong { color: var(--text); }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      padding: 7px 18px; border-radius: 6px; font-size: 13px;
+      font-weight: 600; cursor: pointer; border: none; transition: all 0.15s;
+    }
+    .btn-primary { background: var(--orange); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #e06e10; }
+    .btn-primary:disabled { background: #d1cdc7; cursor: not-allowed; }
+    .btn-ghost { background: #f0ece6; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #e5e0d8; }
+
+    /* ── States ── */
+    .loading {
+      display: flex; align-items: center; justify-content: center;
+      flex: 1; flex-direction: column; gap: 12px; color: var(--muted); font-size: 13px;
+    }
+    .spinner {
+      width: 28px; height: 28px; border: 3px solid #e5e0d8;
+      border-top-color: var(--orange); border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+      background: #1a1814; color: #fff; font-size: 12.5px; font-weight: 500;
+      padding: 8px 18px; border-radius: 8px; opacity: 0; transition: opacity 0.3s;
+      pointer-events: none; white-space: nowrap; z-index: 100;
+    }
+    .toast.show { opacity: 1; }
+
+    /* ── Progress strip ── */
+    .progress-strip {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 6px 18px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .ps-label { font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+    .ps-bar-wrap { flex: 1; height: 5px; background: #e5e0d8; border-radius: 10px; overflow: hidden; }
+    .ps-bar { height: 100%; border-radius: 10px; transition: width .5s ease; }
+    .ps-detail { font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+
+    .empty-state {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 8px; color: var(--muted); padding: 32px; text-align: center;
+    }
+    .empty-icon { font-size: 36px; }
+    .empty-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .empty-sub { font-size: 12px; }
+
+    .error-banner {
+      background: var(--red-bg); border: 1px solid #fca5a5; border-radius: 8px;
+      padding: 12px 16px; margin: 16px; color: var(--red); font-size: 12.5px; font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar" id="topbar" style="display:none">
+  <div class="topbar-title">⚖️ <span>Calibration</span> Ratings</div>
+  <div class="user-badge">
+    <span id="userEmail">—</span>
+    <span class="role-pill" id="userRole">—</span>
+  </div>
+</div>
+
+<!-- Admin emulate selector (hidden until role=HR_Admin confirmed) -->
+<div class="emulate-bar" id="emulateBar" style="display:none">
+  <label>👁 View as:</label>
+  <select id="emulateSelect" onchange="onEmulateChange()">
+    <option value="">— Myself (HR Admin) —</option>
+  </select>
+</div>
+
+<!-- Active emulation banner -->
+<div class="emulate-banner" id="emulateBanner" style="display:none">
+  <span>👁 Viewing as</span>
+  <strong id="emulateEmail">—</strong>
+  <span class="role-badge" id="emulateRoleBadge">—</span>
+  <span style="font-size:11px;color:rgba(255,255,255,.6)">— read-only preview, submit disabled</span>
+  <button class="stop-btn" onclick="stopEmulating()">✕ Stop</button>
+</div>
+
+<!-- Submission progress strip -->
+<div id="progressStrip" class="progress-strip" style="display:none">
+  <span class="ps-label">Your Progress</span>
+  <div class="ps-bar-wrap"><div class="ps-bar" id="psBar" style="width:0%"></div></div>
+  <span class="ps-detail" id="psDetail">0 / 0 submitted</span>
+</div>
+
+<div class="dist-panel" id="distPanel" style="display:none">
+  <div class="dist-row">
+    <div class="dist-label">Top</div>
+    <div class="dist-bar-wrap"><div class="dist-bar top" id="barTop" style="width:0%"></div></div>
+    <div class="dist-pct" id="pctTop">0%</div>
+    <div class="dist-target" id="tgtTop">/ 30%</div>
+    <div class="dist-status" id="stTop">⬜</div>
+  </div>
+  <div class="dist-row" style="margin-top:5px">
+    <div class="dist-label">Core</div>
+    <div class="dist-bar-wrap"><div class="dist-bar core" id="barCore" style="width:0%"></div></div>
+    <div class="dist-pct" id="pctCore">0%</div>
+    <div class="dist-target" id="tgtCore">/ 60%</div>
+    <div class="dist-status" id="stCore">⬜</div>
+  </div>
+  <div class="dist-row" style="margin-top:5px">
+    <div class="dist-label">Low</div>
+    <div class="dist-bar-wrap"><div class="dist-bar low" id="barLow" style="width:0%"></div></div>
+    <div class="dist-pct" id="pctLow">0%</div>
+    <div class="dist-target" id="tgtLow">/ 10%</div>
+    <div class="dist-status" id="stLow">⬜</div>
+  </div>
+  <div class="dist-counts">
+    Rated: <strong id="cntRated">0</strong> &nbsp;·&nbsp;
+    Unrated: <strong id="cntUnrated">0</strong> &nbsp;·&nbsp;
+    Total: <strong id="cntTotal">0</strong>
+    <span id="distNote" style="color:var(--amber);margin-left:8px;font-weight:600;"></span>
+  </div>
+</div>
+
+<!-- Scope toggle (L1/L2/L3 only) -->
+<div class="scope-bar" id="scopeBar" style="display:none">
+  <span class="scope-label">View:</span>
+  <button class="scope-btn active" id="scopeDirect" onclick="setScope('direct')">👤 My Direct Reports</button>
+  <button class="scope-btn" id="scopeAll" onclick="setScope('all')">🌳 My Full Span</button>
+  <span class="scope-count" id="scopeCount"></span>
+</div>
+
+<!-- Full-span filter bar (shown when viewing Full Span) -->
+<div class="span-filter-bar" id="spanFilterBar" style="display:none">
+  <span class="sf-label">Filter:</span>
+  <select class="sf-direct-sel" id="sfDirectSel" onchange="applyDirectFilter()">
+    <option value="">👥 Full Span</option>
+  </select>
+  <select class="sf-sel" id="sfBand"  onchange="applyLocalFilters()"><option value="">All bands</option></select>
+  <select class="sf-sel" id="sfDesig" onchange="applyLocalFilters()"><option value="">All designations</option></select>
+  <select class="sf-sel" id="sfMgr"   onchange="applyLocalFilters()"><option value="">All managers</option></select>
+  <span class="sf-count" id="sfCount"></span>
+  <button class="sf-clear" id="sfClearBtn" onclick="clearLocalFilters()" style="display:none">✕ Clear</button>
+</div>
+
+<!-- HRBP Manager picker -->
+<div class="mgr-picker" id="mgrPicker" style="display:none">
+  <label>👥 Manager filter:</label>
+  <select id="mgrSelect" multiple size="3"></select>
+  <button onclick="applyManagerFilter()">Apply</button>
+</div>
+
+<div class="loading" id="loadingState">
+  <div class="spinner"></div>
+  <div>Loading your team…</div>
+</div>
+
+<div id="errorBanner" class="error-banner" style="display:none"></div>
+
+<div class="table-wrap" id="tableWrap" style="display:none">
+  <table>
+    <thead>
+      <tr>
+        <th>Employee</th>
+        <th>Dept</th>
+        <th id="thMgr" style="display:none">Manager</th>
+        <th class="th-rating">HRIS</th>
+        <th class="th-rating">L1</th>
+        <th class="th-rating">L2</th>
+        <th class="th-rating">Final</th>
+        <th class="th-rating">Rate</th>
+      </tr>
+    </thead>
+    <tbody id="empTableBody"></tbody>
+  </table>
+</div>
+
+<div class="empty-state" id="emptyState" style="display:none">
+  <div class="empty-icon">👥</div>
+  <div class="empty-title">No employees found</div>
+  <div class="empty-sub">No employees found for the selected scope.<br>Contact HR Admin if this seems incorrect.</div>
+</div>
+
+<div class="bottombar" id="bottombar" style="display:none">
+  <div class="submit-meta" id="submitMeta">Select ratings above then click Submit.</div>
+  <div class="btn-row">
+    <button class="btn-ghost" onclick="google.script.host.close()">Close</button>
+    <button class="btn-primary" id="submitBtn" onclick="doSubmit()" disabled>Submit Ratings</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const RATING_CODES  = ['OP','EE','ME','MSE','DNME'];
+  const STATUS_ICON   = { ok:'🟢', warn:'🟡', off:'🔴' };
+
+  let appData      = null;
+  let dirtySet     = new Set();
+  let currentScope = 'direct';   // 'direct' | 'all'
+  let isHRRole     = false;
+  let emulateAs    = '';         // email being emulated, or ''
+  let localFilters = { directEmail: '', band: '', desig: '', mgr: '' };
+
+  // ── Boot ──────────────────────────────────────────────────
+  loadData();
+
+  function loadData(managerEmails) {
+    document.getElementById('tableWrap').style.display  = 'none';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('loadingState').style.display = 'flex';
+    dirtySet.clear();
+
+    google.script.run
+      .withSuccessHandler(onDataLoaded)
+      .withFailureHandler(onError)
+      .getSidebarData(managerEmails || [], currentScope, emulateAs || '');
+  }
+
+  function onDataLoaded(data) {
+    appData  = data;
+    document.getElementById('loadingState').style.display = 'none';
+
+    if (data.error) {
+      const b = document.getElementById('errorBanner');
+      b.textContent = '❌ ' + data.error;
+      b.style.display = 'block';
+      return;
+    }
+
+    // Top bar
+    document.getElementById('userEmail').textContent = data.email;
+    document.getElementById('userRole').textContent  = data.role;
+    document.getElementById('topbar').style.display  = 'flex';
+
+    // Progress strip + distribution
+    updateProgressStrip();
+    renderDistribution(data.distribution);
+    document.getElementById('distPanel').style.display = 'block';
+
+    isHRRole = (data.role === 'HR_BP' || data.role === 'HR_Admin');
+    const isAdmin = (data.callerRole === 'HR_Admin');
+
+    // ── Emulate bar: populate once, show always for HR_Admin ─
+    if (isAdmin) {
+      const bar = document.getElementById('emulateBar');
+      bar.style.display = 'flex';
+      const sel = document.getElementById('emulateSelect');
+      if (sel.options.length === 1 && data.allPanelists && data.allPanelists.length > 0) {
+        const ROLE_LABEL = { L1:'L1 — Manager', L2:'L2 — Director', L3:'L3 — VP', HR_BP:'HR BP', HR_Admin:'HR Admin' };
+        let lastRole = '';
+        data.allPanelists.forEach(p => {
+          if (p.role !== lastRole) {
+            const grp = document.createElement('optgroup');
+            grp.label = ROLE_LABEL[p.role] || p.role;
+            sel.appendChild(grp);
+            lastRole = p.role;
+          }
+          const opt = document.createElement('option');
+          opt.value       = p.email;
+          opt.textContent = p.email;
+          if (p.email === emulateAs) opt.selected = true;
+          sel.lastChild.appendChild(opt);
+        });
+      }
+    }
+
+    // ── Emulation banner ──────────────────────────────────────
+    if (data.emulating) {
+      document.getElementById('emulateBanner').style.display   = 'flex';
+      document.getElementById('emulateEmail').textContent      = data.emulateEmail;
+      document.getElementById('emulateRoleBadge').textContent  = data.emulateRole;
+    } else {
+      document.getElementById('emulateBanner').style.display = 'none';
+    }
+
+    if (isHRRole && !data.emulating) {
+      // HR viewing own account: show manager multi-select, hide scope toggle
+      document.getElementById('scopeBar').style.display = 'none';
+      if (data.allManagers && data.allManagers.length > 0) {
+        const sel = document.getElementById('mgrSelect');
+        if (sel.options.length === 0) {
+          data.allManagers.forEach(mgr => {
+            const opt = document.createElement('option');
+            opt.value       = mgr.email;
+            opt.textContent = `${mgr.name} (${mgr.email})`;
+            sel.appendChild(opt);
+          });
+        }
+        document.getElementById('mgrPicker').style.display = 'flex';
+      }
+      document.getElementById('thMgr').style.display = '';
+    } else {
+      // L1/L2/L3 OR emulating someone: show scope toggle, hide manager picker
+      document.getElementById('mgrPicker').style.display = 'none';
+      document.getElementById('scopeBar').style.display  = 'flex';
+      document.getElementById('thMgr').style.display     = 'none';
+      updateScopeButtons();
+    }
+
+    // Scope count label
+    const count = (data.employees || []).length;
+    document.getElementById('scopeCount').innerHTML =
+      `<strong>${count}</strong> employee${count !== 1 ? 's' : ''}`;
+
+    // Span filter bar — show when full span is active for L1/L2/L3
+    const showFilterBar = !isHRRole && currentScope === 'all' && (data.employees || []).length > 0;
+    document.getElementById('spanFilterBar').style.display = showFilterBar ? 'flex' : 'none';
+    if (showFilterBar) {
+      buildLocalFilterOptions(data.employees || [], data.email || '');
+      // Show Manager column in full span so you know who each person reports to
+      document.getElementById('thMgr').style.display = '';
+    }
+
+    // Table — apply any active local filters, then render
+    if (!data.employees || data.employees.length === 0) {
+      document.getElementById('emptyState').style.display = 'flex';
+    } else {
+      renderFiltered();
+    }
+
+    document.getElementById('bottombar').style.display = 'flex';
+
+    // Disable submit in emulate mode
+    if (data.emulating) {
+      document.getElementById('submitBtn').disabled = true;
+      document.getElementById('submitMeta').innerHTML =
+        `<span style="color:var(--amber)">👁 Emulate mode — submission disabled</span>`;
+    } else {
+      updateSubmitMeta();
+    }
+  }
+
+  function onError(err) {
+    document.getElementById('loadingState').style.display = 'none';
+    const b = document.getElementById('errorBanner');
+    b.textContent = '❌ ' + (err.message || JSON.stringify(err));
+    b.style.display = 'block';
+  }
+
+  // ── Emulate ───────────────────────────────────────────────
+  function onEmulateChange() {
+    const sel = document.getElementById('emulateSelect');
+    emulateAs    = sel.value;
+    currentScope = 'direct';   // reset scope when switching user
+    loadData();
+  }
+
+  function stopEmulating() {
+    emulateAs = '';
+    document.getElementById('emulateSelect').value = '';
+    currentScope = 'direct';
+    loadData();
+  }
+
+  // ── Scope toggle ──────────────────────────────────────────
+  function setScope(scope) {
+    if (currentScope === scope) return;
+    currentScope = scope;
+    localFilters = { directEmail: '', band: '', desig: '', mgr: '' };
+    updateScopeButtons();
+    loadData();
+  }
+
+  function updateScopeButtons() {
+    document.getElementById('scopeDirect').classList.toggle('active', currentScope === 'direct');
+    document.getElementById('scopeAll').classList.toggle('active',    currentScope === 'all');
+  }
+
+  // ── Distribution render ───────────────────────────────────
+  function updateProgressStrip() {
+    if (!appData || !appData.employees) return;
+    const employees = appData.employees;
+    const ratings   = appData.ratings || {};
+    const role      = appData.role || '';
+    // Which column indicates this user's own submission
+    const levelCol  = { L1:'L1_Rating', L2:'L2_Rating', L3:'L3_Rating', HR_BP:'HR_BP_Rating', HR_Admin:'HR_BP_Rating' }[role] || 'L1_Rating';
+    const total     = employees.length;
+    const submitted = employees.filter(e => !!String((ratings[e['Employee ID']] || {})[levelCol] || '').trim()).length;
+    const pct       = total > 0 ? Math.round((submitted / total) * 100) : 0;
+    const bar = document.getElementById('psBar');
+    bar.style.width      = pct + '%';
+    bar.style.background = pct === 100 ? 'var(--green)' : pct >= 50 ? 'var(--orange)' : 'var(--amber)';
+    document.getElementById('psDetail').textContent = `${submitted} of ${total} submitted (${pct}%)`;
+    document.getElementById('progressStrip').style.display = 'flex';
+  }
+
+  function renderDistribution(dist) {
+    if (!dist) return;
+    const p = dist.pct    || {};
+    const s = dist.status || {};
+    setBar('Top',  p.Top,  s.Top);
+    setBar('Core', p.Core, s.Core);
+    setBar('Low',  p.Low,  s.Low);
+    document.getElementById('cntRated').textContent   = dist.rated   || 0;
+    document.getElementById('cntUnrated').textContent = dist.unrated || 0;
+    document.getElementById('cntTotal').textContent   = dist.total   || 0;
+    const notes = [];
+    if (s.Top  === 'off') notes.push('Top band off-target');
+    if (s.Core === 'off') notes.push('Core band off-target');
+    if (s.Low  === 'off') notes.push('Low band off-target');
+    document.getElementById('distNote').textContent = notes.join(' · ');
+  }
+
+  function setBar(tier, pct, status) {
+    document.getElementById(`bar${tier}`).style.width = Math.min(pct || 0, 100) + '%';
+    document.getElementById(`pct${tier}`).textContent = (pct || 0) + '%';
+    document.getElementById(`st${tier}`).textContent  = status ? (STATUS_ICON[status] || '⬜') : '⬜';
+  }
+
+  // ── Table render ──────────────────────────────────────────
+  function renderTable(employees, ratings, role) {
+    const tbody   = document.getElementById('empTableBody');
+    // Show manager column for HR or when viewing full span
+    const showMgr = isHRRole || currentScope === 'all';
+    tbody.innerHTML = '';
+
+    employees.forEach(emp => {
+      const id     = emp['Employee ID'];
+      const snap   = ratings[id] || {};
+      const locked = snap['L3_Locked'] === true;
+      const canRate = !(locked && role !== 'HR_BP' && role !== 'HR_Admin');
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="td-name">
+          ${esc(emp['Name'])}
+          <div class="td-desig">${esc(emp['Designation'] || '')}</div>
+        </td>
+        <td class="td-dept">${esc(emp['Department'] || '')}</td>
+        ${showMgr ? `<td class="td-mgr">${esc(emp['Manager Name'] || emp['managerName'] || '')}</td>` : ''}
+        <td class="td-prev">${esc(snap['HRIS_Rating'] || '—')}</td>
+        <td class="td-prev">${esc(snap['L1_Rating']   || '—')}</td>
+        <td class="td-prev">
+          ${esc(snap['L2_Rating'] || '—')}
+          ${snap['L2_Override_Flag'] ? '<span class="override-badge">OVR</span>' : ''}
+        </td>
+        <td class="td-prev" style="color:var(--orange)">${esc(snap['Final_Rating'] || '—')}</td>
+        <td class="td-rating">
+          ${!canRate
+            ? `<span class="locked-badge">🔒 Locked</span>`
+            : `<select class="rating-sel${snap['Final_Rating'] ? ' rated' : ''}"
+                       id="sel_${id}"
+                       onchange="onRatingChange('${id}', this)">
+                <option value="">—</option>
+                ${RATING_CODES.map(code =>
+                  `<option value="${code}"${snap['Final_Rating']===code?' selected':''}>${code}</option>`
+                ).join('')}
+               </select>`
+          }
+        </td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function onRatingChange(empId, selEl) {
+    if (selEl.value) { dirtySet.add(empId); selEl.classList.add('rated'); }
+    else             { dirtySet.delete(empId); selEl.classList.remove('rated'); }
+    document.getElementById('submitBtn').disabled = dirtySet.size === 0;
+    updateSubmitMeta();
+  }
+
+  function updateSubmitMeta() {
+    const all     = appData ? (appData.employees || []) : [];
+    const total   = all.length;
+    const rated   = all.filter(e => {
+      const s = (appData.ratings || {})[e['Employee ID']] || {};
+      return !!s['Final_Rating'];
+    }).length;
+    const changed = dirtySet.size;
+    document.getElementById('submitMeta').innerHTML =
+      `Rated: <strong>${rated}/${total}</strong> &nbsp;·&nbsp; Pending changes: <strong>${changed}</strong>`;
+    document.getElementById('submitBtn').disabled = changed === 0;
+  }
+
+  // ── Local (client-side) span filters ─────────────────────
+
+  function buildLocalFilterOptions(employees, userEmail) {
+    const s    = v => String(v == null ? '' : v).trim();
+    const uniq = arr => [...new Set(arr.map(s).filter(Boolean))].sort();
+
+    fillSfSel('sfBand',  uniq(employees.map(e => e['Band'])),        'All bands');
+    fillSfSel('sfDesig', uniq(employees.map(e => e['Designation'])), 'All designations');
+    fillSfSel('sfMgr',   uniq(employees.map(e => e['Manager Name'] || '')), 'All managers');
+
+    // Build direct report dropdown
+    buildDirectDropdown(employees, userEmail);
+
+    // Reset UI state to match localFilters (in case of reload)
+    document.getElementById('sfBand').value      = localFilters.band;
+    document.getElementById('sfDesig').value     = localFilters.desig;
+    document.getElementById('sfMgr').value       = localFilters.mgr;
+    document.getElementById('sfDirectSel').value = localFilters.directEmail || '';
+    document.getElementById('sfDirectSel').classList.toggle('active', !!localFilters.directEmail);
+    ['sfBand','sfDesig','sfMgr'].forEach(id => {
+      document.getElementById(id).classList.toggle('active', !!document.getElementById(id).value);
+    });
+    updateSfCount();
+  }
+
+  function fillSfSel(id, vals, placeholder) {
+    const sel = document.getElementById(id);
+    while (sel.options.length > 1) sel.remove(1);
+    vals.forEach(v => {
+      const o = document.createElement('option');
+      o.value = o.textContent = v;
+      sel.appendChild(o);
+    });
+  }
+
+  function applyLocalFilters() {
+    localFilters.band  = document.getElementById('sfBand').value;
+    localFilters.desig = document.getElementById('sfDesig').value;
+    localFilters.mgr   = document.getElementById('sfMgr').value;
+    ['sfBand','sfDesig','sfMgr'].forEach(id => {
+      document.getElementById(id).classList.toggle('active', !!document.getElementById(id).value);
+    });
+    renderFiltered();
+  }
+
+  function applyDirectFilter() {
+    const sel = document.getElementById('sfDirectSel');
+    localFilters.directEmail = sel.value;
+    sel.classList.toggle('active', !!sel.value);
+    renderFiltered();
+  }
+
+  function clearLocalFilters() {
+    localFilters = { directEmail: '', band: '', desig: '', mgr: '' };
+    document.getElementById('sfDirectSel').value = '';
+    document.getElementById('sfDirectSel').classList.remove('active');
+    ['sfBand','sfDesig','sfMgr'].forEach(id => {
+      document.getElementById(id).value = '';
+      document.getElementById(id).classList.remove('active');
+    });
+    renderFiltered();
+  }
+
+  // BFS: returns Set of employee IDs in the subtree rooted at rootEmail
+  function getSubtreeIds(rootEmail, employees) {
+    const s = v => String(v == null ? '' : v).toLowerCase().trim();
+    // Build map: managerEmail -> [employees]
+    const childMap = {};
+    employees.forEach(emp => {
+      const mgr = s(emp['Manager Email']);
+      if (!childMap[mgr]) childMap[mgr] = [];
+      childMap[mgr].push(emp);
+    });
+    const ids  = new Set();
+    const queue = [rootEmail.toLowerCase().trim()];
+    while (queue.length) {
+      const cur = queue.shift();
+      (childMap[cur] || []).forEach(emp => {
+        const id = String(emp['Employee ID'] || '').trim();
+        if (id) ids.add(id);
+        queue.push(s(emp['Employee Email']));
+      });
+    }
+    return ids;
+  }
+
+  // Populate the direct-report dropdown
+  function buildDirectDropdown(employees, userEmail) {
+    const s   = v => String(v == null ? '' : v).toLowerCase().trim();
+    const sel = document.getElementById('sfDirectSel');
+    // Remove all options except first
+    while (sel.options.length > 1) sel.remove(1);
+    // Find direct reports (Manager Email == userEmail)
+    const directs = employees.filter(emp => s(emp['Manager Email']) === s(userEmail));
+    directs
+      .sort((a, b) => String(a['Employee Name'] || '').localeCompare(String(b['Employee Name'] || '')))
+      .forEach(emp => {
+        const o = document.createElement('option');
+        o.value = String(emp['Employee Email'] || '').toLowerCase().trim();
+        o.textContent = '👤 ' + (String(emp['Employee Name'] || '').trim() || o.value);
+        sel.appendChild(o);
+      });
+  }
+
+  function renderFiltered() {
+    if (!appData) return;
+    const all       = appData.employees || [];
+    const userEmail = (appData.email || '').toLowerCase().trim();
+    const s         = v => String(v == null ? '' : v).trim();
+
+    const hasFilter = localFilters.directEmail || localFilters.band || localFilters.desig || localFilters.mgr;
+
+    // Build subtree ID set once if a direct is selected
+    const subtreeIds = localFilters.directEmail ? getSubtreeIds(localFilters.directEmail, all) : null;
+
+    const filtered = hasFilter ? all.filter(emp => {
+      if (subtreeIds) {
+        const id = String(emp['Employee ID'] || '').trim();
+        if (!subtreeIds.has(id)) return false;
+      }
+      if (localFilters.band  && s(emp['Band'])        !== localFilters.band)  return false;
+      if (localFilters.desig && s(emp['Designation'])  !== localFilters.desig) return false;
+      if (localFilters.mgr   && s(emp['Manager Name']) !== localFilters.mgr)   return false;
+      return true;
+    }) : all;
+
+    updateSfCount(filtered.length, all.length, hasFilter);
+
+    if (filtered.length === 0) {
+      document.getElementById('tableWrap').style.display  = 'none';
+      document.getElementById('emptyState').style.display = 'flex';
+      document.getElementById('emptyState').querySelector('.empty-sub').textContent =
+        'No employees match the current filters. Try clearing some filters.';
+    } else {
+      document.getElementById('emptyState').style.display = 'none';
+      renderTable(filtered, appData.ratings, appData.role);
+      document.getElementById('tableWrap').style.display  = 'block';
+    }
+  }
+
+  function updateSfCount(shown, total, hasFilter) {
+    const countEl = document.getElementById('sfCount');
+    const clearEl = document.getElementById('sfClearBtn');
+    if (!countEl) return;
+    if (hasFilter && shown !== undefined) {
+      countEl.textContent = `${shown} of ${total}`;
+      if (clearEl) clearEl.style.display = '';
+    } else {
+      countEl.textContent = '';
+      if (clearEl) clearEl.style.display = 'none';
+    }
+  }
+
+  // ── HRBP Manager filter ───────────────────────────────────
+  function applyManagerFilter() {
+    const sel      = document.getElementById('mgrSelect');
+    const selected = Array.from(sel.selectedOptions).map(o => o.value);
+    loadData(selected);
+  }
+
+  // ── Submit ────────────────────────────────────────────────
+  function doSubmit() {
+    if (dirtySet.size === 0) return;
+    document.getElementById('submitBtn').disabled = true;
+
+    const submissions = [];
+    dirtySet.forEach(empId => {
+      const sel = document.getElementById(`sel_${empId}`);
+      if (sel && sel.value) submissions.push({ empId, rating: sel.value });
+    });
+
+    google.script.run
+      .withSuccessHandler(onSubmitSuccess)
+      .withFailureHandler(onSubmitError)
+      .submitRatings(submissions);
+  }
+
+  function onSubmitSuccess(result) {
+    if (!result.success) {
+      showToast('❌ ' + result.error);
+      document.getElementById('submitBtn').disabled = false;
+      return;
+    }
+
+    const { saved, skipped, errors } = result;
+    dirtySet.clear();
+
+    // Re-fetch with current scope and emulation state preserved
+    const mgrSel  = document.getElementById('mgrSelect');
+    const mgrs    = (isHRRole && !emulateAs) ? Array.from(mgrSel.selectedOptions).map(o => o.value) : [];
+    google.script.run
+      .withSuccessHandler(data => {
+        appData = data;
+        if (data.employees) {
+          renderTable(data.employees, data.ratings, data.role);
+          renderDistribution(data.distribution);
+        }
+        updateSubmitMeta();
+      })
+      .withFailureHandler(() => {})
+      .getSidebarData(mgrs, currentScope, emulateAs || '');
+
+    let msg = `✅ Saved ${saved.length} rating(s).`;
+    if (skipped.length) msg += ` Skipped: ${skipped.length}.`;
+    if (errors.length)  msg += ` Errors: ${errors.length}.`;
+    showToast(msg, 4000);
+  }
+
+  function onSubmitError(err) {
+    showToast('❌ Error: ' + err.message);
+    document.getElementById('submitBtn').disabled = false;
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  function esc(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function showToast(msg, duration) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), duration || 3000);
+  }
+</script>
+</body>
+</html>

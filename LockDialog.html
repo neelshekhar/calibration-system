@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { height: 100%; }
+    :root {
+      --orange: #fc8019; --orange-dim: rgba(252,128,25,.10);
+      --bg: #f5f3ef; --surface: #fff; --border: rgba(0,0,0,.09);
+      --text: #1a1814; --muted: #6b6560; --muted2: #b5afa8;
+      --green: #1a8a4a; --red: #dc2626; --amber: #d97706;
+      --green-bg: #d1fae5; --red-bg: #fee2e2; --amber-bg: #fef3c7;
+    }
+    body {
+      font-family: 'Google Sans', Roboto, Arial, sans-serif;
+      font-size: 13px; color: var(--text); background: var(--bg);
+      display: flex; flex-direction: column; height: 100%; overflow: hidden;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      background: var(--text); color: #fff;
+      padding: 11px 20px; display: flex; align-items: center;
+      justify-content: space-between; flex-shrink: 0;
+    }
+    .topbar-title { font-size: 14px; font-weight: 700; }
+    .topbar-title span { color: var(--orange); }
+    .role-pill {
+      font-size: 10px; font-weight: 700; background: var(--orange);
+      color: #fff; padding: 2px 8px; border-radius: 20px; text-transform: uppercase;
+    }
+
+    /* ── Body ── */
+    .body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+
+    .section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted2); margin-bottom: 8px;
+    }
+
+    /* ── Dept cards ── */
+    .dept-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .dept-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; cursor: pointer;
+      transition: border-color .15s, background .15s;
+      position: relative;
+    }
+    .dept-card:hover { border-color: rgba(252,128,25,.3); }
+    .dept-card.selected {
+      border-color: var(--orange); background: var(--orange-dim);
+    }
+    .dept-card.all-locked {
+      background: #f0fdf4; border-color: #6ee7b7; cursor: default;
+    }
+    .dept-check {
+      position: absolute; top: 10px; right: 12px;
+      width: 18px; height: 18px; border-radius: 4px;
+      border: 2px solid var(--border); background: var(--surface);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; transition: all .15s;
+    }
+    .dept-card.selected .dept-check { border-color: var(--orange); background: var(--orange); color: #fff; }
+    .dept-card.all-locked .dept-check { border-color: var(--green); background: var(--green); color: #fff; }
+
+    .dept-name { font-weight: 700; font-size: 13px; margin-bottom: 8px; padding-right: 24px; }
+    .dept-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+    .dept-stat { display: flex; flex-direction: column; gap: 1px; }
+    .dept-stat-val { font-size: 17px; font-weight: 800; line-height: 1; }
+    .dept-stat-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .val-green  { color: var(--green); }
+    .val-orange { color: var(--orange); }
+    .val-red    { color: var(--red); }
+    .val-grey   { color: var(--muted2); }
+
+    /* ── Warning banner ── */
+    .warn-banner {
+      display: none; background: var(--amber-bg); border: 1px solid #fde68a;
+      border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;
+      font-size: 12px; color: #92400e;
+    }
+    .warn-banner.visible { display: block; }
+    .warn-banner strong { display: block; margin-bottom: 3px; }
+
+    /* ── Select-all bar ── */
+    .select-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .sel-count { font-size: 12px; color: var(--muted); }
+    .sel-count strong { color: var(--text); }
+    .btn-link {
+      background: none; border: none; color: var(--orange);
+      font-size: 12px; font-weight: 600; cursor: pointer; padding: 0;
+    }
+    .btn-link:hover { text-decoration: underline; }
+
+    /* ── Result ── */
+    .result-box {
+      border-radius: 8px; padding: 14px 16px;
+      font-size: 12.5px; line-height: 1.7; margin-bottom: 12px;
+    }
+    .result-box.success { background: var(--green-bg); border: 1px solid #6ee7b7; color: #065f46; }
+    .result-box.error   { background: var(--red-bg);   border: 1px solid #fca5a5; color: var(--red); }
+    .result-box strong  { display: block; font-size: 14px; margin-bottom: 6px; }
+
+    /* ── Loading ── */
+    .spinner-wrap {
+      display: none; align-items: center; justify-content: center;
+      gap: 10px; padding: 20px; color: var(--muted); font-size: 12.5px;
+    }
+    .spinner-wrap.visible { display: flex; }
+    .spinner {
+      width: 22px; height: 22px; border: 3px solid #e5e0d8;
+      border-top-color: var(--orange); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Footer ── */
+    .footer {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 10px 20px; display: flex; align-items: center;
+      justify-content: space-between; flex-shrink: 0; gap: 12px;
+    }
+    .footer-hint { font-size: 11px; color: var(--muted); }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      padding: 7px 18px; border-radius: 6px; font-size: 13px;
+      font-weight: 600; cursor: pointer; border: none; transition: all .15s;
+    }
+    .btn-lock { background: var(--red); color: #fff; }
+    .btn-lock:hover:not(:disabled) { background: #b91c1c; }
+    .btn-lock:disabled { background: #d1cdc7; cursor: not-allowed; }
+    .btn-ghost { background: #f0ece6; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #e5e0d8; }
+
+    .empty-state {
+      text-align: center; padding: 40px 20px; color: var(--muted);
+    }
+    .empty-icon { font-size: 36px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="topbar" id="topbar">
+  <div class="topbar-title">🔒 Lock <span>Calibration</span> Ratings</div>
+  <span class="role-pill" id="userRole">…</span>
+</div>
+
+<div class="body" id="bodyEl">
+  <div class="spinner-wrap visible" id="loadSpinner">
+    <div class="spinner"></div> Loading…
+  </div>
+  <div id="mainContent" style="display:none"></div>
+</div>
+
+<div class="footer">
+  <div class="footer-hint" id="footerHint">Select departments to lock.</div>
+  <div class="btn-row">
+    <button class="btn-ghost" onclick="google.script.host.close()">Cancel</button>
+    <button class="btn-lock" id="btnLock" onclick="doLock()" disabled>🔒 Lock Selected</button>
+  </div>
+</div>
+
+<script>
+  let appData      = null;
+  let selectedDepts = new Set();
+
+  // ── Load ──────────────────────────────────────────────────
+  google.script.run
+    .withSuccessHandler(onLoaded)
+    .withFailureHandler(err => showError(err.message || JSON.stringify(err)))
+    .getLockDialogData();
+
+  function onLoaded(data) {
+    appData = data;
+    document.getElementById('loadSpinner').classList.remove('visible');
+    document.getElementById('userRole').textContent = data.role;
+
+    if (data.error) { showError(data.error); return; }
+    if (!data.depts || data.depts.length === 0) {
+      document.getElementById('mainContent').style.display = 'block';
+      document.getElementById('mainContent').innerHTML =
+        `<div class="empty-state"><div class="empty-icon">👥</div>No employees found in your scope.</div>`;
+      return;
+    }
+
+    renderContent(data);
+    document.getElementById('mainContent').style.display = 'block';
+  }
+
+  function renderContent(data) {
+    const content = document.getElementById('mainContent');
+
+    // Warning banner (unrated employees)
+    const totalUnrated = data.depts.reduce((s, d) => s + d.unrated, 0);
+    let warnHtml = '';
+    if (totalUnrated > 0) {
+      warnHtml = `<div class="warn-banner visible">
+        <strong>⚠️ ${totalUnrated} employee(s) have no Final Rating</strong>
+        Locking will freeze their records without a rating. Consider submitting outstanding ratings first.
+      </div>`;
+    }
+
+    // Select-all bar
+    const allUnlocked = data.depts.filter(d => d.locked < d.total);
+    const selBarHtml  = `<div class="select-bar">
+      <div class="sel-count">Departments: <strong>${data.depts.length}</strong> &nbsp;·&nbsp; Selected: <strong id="selCount">0</strong></div>
+      <div style="display:flex;gap:10px">
+        <button class="btn-link" onclick="selectAll()">Select all</button>
+        <button class="btn-link" onclick="clearAll()">Clear</button>
+      </div>
+    </div>`;
+
+    // Dept cards
+    const cardsHtml = data.depts.map(d => {
+      const allLocked = d.locked === d.total;
+      return `<div class="dept-card${allLocked ? ' all-locked' : ''}" id="card_${safeId(d.dept)}"
+               onclick="${allLocked ? '' : `toggleDept('${esc(d.dept)}')`}">
+        <div class="dept-check" id="chk_${safeId(d.dept)}">${allLocked ? '✓' : ''}</div>
+        <div class="dept-name">${esc(d.dept)}</div>
+        <div class="dept-stats">
+          <div class="dept-stat">
+            <div class="dept-stat-val val-green">${d.total}</div>
+            <div class="dept-stat-lbl">Total</div>
+          </div>
+          <div class="dept-stat">
+            <div class="dept-stat-val val-orange">${d.rated}</div>
+            <div class="dept-stat-lbl">Rated</div>
+          </div>
+          ${d.unrated > 0 ? `<div class="dept-stat">
+            <div class="dept-stat-val val-red">${d.unrated}</div>
+            <div class="dept-stat-lbl">Unrated</div>
+          </div>` : ''}
+          ${d.locked > 0 ? `<div class="dept-stat">
+            <div class="dept-stat-val val-grey">${d.locked}</div>
+            <div class="dept-stat-lbl">Locked</div>
+          </div>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+
+    content.innerHTML = warnHtml + selBarHtml +
+      `<div class="section-label">Select departments to lock</div>
+       <div class="dept-grid">${cardsHtml}</div>`;
+    updateFooter();
+  }
+
+  // ── Selection ─────────────────────────────────────────────
+  function toggleDept(dept) {
+    if (selectedDepts.has(dept)) selectedDepts.delete(dept);
+    else selectedDepts.add(dept);
+    updateCardUI(dept);
+    updateFooter();
+  }
+
+  function updateCardUI(dept) {
+    const card = document.getElementById(`card_${safeId(dept)}`);
+    const chk  = document.getElementById(`chk_${safeId(dept)}`);
+    if (!card || !chk) return;
+    const sel = selectedDepts.has(dept);
+    card.classList.toggle('selected', sel);
+    chk.textContent = sel ? '✓' : '';
+  }
+
+  function selectAll() {
+    if (!appData) return;
+    appData.depts.forEach(d => {
+      if (d.locked < d.total) { selectedDepts.add(d.dept); updateCardUI(d.dept); }
+    });
+    updateFooter();
+  }
+
+  function clearAll() {
+    selectedDepts.forEach(d => { selectedDepts.delete(d); updateCardUI(d); });
+    selectedDepts.clear();
+    updateFooter();
+  }
+
+  function updateFooter() {
+    const n = selectedDepts.size;
+    document.getElementById('selCount').textContent = n;
+    document.getElementById('btnLock').disabled     = n === 0;
+    document.getElementById('footerHint').textContent =
+      n === 0 ? 'Select at least one department to lock.'
+               : `${n} department(s) selected — click Lock Selected to confirm.`;
+  }
+
+  // ── Lock ──────────────────────────────────────────────────
+  function doLock() {
+    if (selectedDepts.size === 0) return;
+    document.getElementById('btnLock').disabled = true;
+    document.getElementById('footerHint').textContent = 'Locking…';
+
+    const depts = Array.from(selectedDepts);
+
+    google.script.run
+      .withSuccessHandler(onLockDone)
+      .withFailureHandler(err => showError(err.message || JSON.stringify(err)))
+      .executeLock(depts);
+  }
+
+  function onLockDone(result) {
+    const content = document.getElementById('mainContent');
+    if (!result.success) {
+      content.innerHTML = `<div class="result-box error"><strong>❌ Lock failed</strong>${esc(result.error)}</div>`;
+      document.getElementById('footerHint').textContent = 'Lock failed.';
+      document.getElementById('btnLock').disabled = false;
+      return;
+    }
+
+    content.innerHTML = `
+      <div class="result-box success">
+        <strong>✅ Ratings locked</strong>
+        <div><strong>${result.locked}</strong> employees locked out of ${result.total}.</div>
+        <div style="margin-top:8px;font-size:12px;color:#065f46">
+          Locked ratings cannot be edited by managers.<br>
+          HR BPs can still make overrides via the Submit Ratings panel.
+        </div>
+      </div>`;
+
+    document.getElementById('footerHint').textContent = 'Lock complete.';
+    document.getElementById('btnLock').style.display  = 'none';
+    // Change Cancel to Close
+    document.querySelector('.btn-ghost').textContent = 'Close';
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  function showError(msg) {
+    document.getElementById('loadSpinner').classList.remove('visible');
+    document.getElementById('mainContent').style.display = 'block';
+    document.getElementById('mainContent').innerHTML =
+      `<div class="result-box error"><strong>❌ Error</strong>${esc(msg)}</div>`;
+  }
+
+  function safeId(str) { return String(str).replace(/[^a-zA-Z0-9]/g, '_'); }
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

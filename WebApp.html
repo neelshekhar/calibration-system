@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+
+    :root {
+      --orange: #fc8019; --orange-dim: rgba(252,128,25,.1);
+      --bg: #f5f3ef; --surface: #fff; --border: rgba(0,0,0,.09);
+      --text: #1a1814; --muted: #6b6560; --muted2: #9a9590;
+      --green: #1a8a4a; --amber: #d97706; --red: #dc2626; --blue: #1a6ecf;
+      --green-bg: #d1fae5; --amber-bg: #fef3c7; --red-bg: #fee2e2;
+      --hdr: 50px;
+    }
+    body {
+      font-family: 'Google Sans', Roboto, Arial, sans-serif;
+      font-size: 13px; background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column;
+    }
+
+    /* ── Header ─────────────────────────────────────────── */
+    .wa-hdr {
+      height: var(--hdr); flex-shrink: 0;
+      background: #1a1814; color: #fff;
+      display: flex; align-items: center; padding: 0 14px; gap: 16px;
+    }
+    .wa-brand { font-size: 14px; font-weight: 700; color: var(--orange); white-space: nowrap; }
+    .wa-brand small { color: rgba(255,255,255,.35); font-weight: 400; font-size: 11px; margin-left: 6px; }
+    .wa-tabs { display: flex; gap: 3px; flex: 1; }
+    .wa-tab {
+      padding: 5px 14px; border-radius: 6px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 600; background: none; color: rgba(255,255,255,.45);
+      transition: all .15s;
+    }
+    .wa-tab:hover { background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); }
+    .wa-tab.active { background: var(--orange); color: #fff; }
+    .wa-user { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-shrink: 0; }
+    .wa-email-lbl { font-size: 11px; color: rgba(255,255,255,.35); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .role-badge {
+      padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 700; white-space: nowrap;
+    }
+    .role-HR_Admin  { background: #7c3aed; color: #fff; }
+    .role-HR_BP     { background: #0e7490; color: #fff; }
+    .role-Manager   { background: #0369a1; color: #fff; }
+    .role-Guest     { background: #6b7280; color: #fff; }
+
+    /* ── Panels ─────────────────────────────────────────── */
+    .wa-panel { flex: 1; display: none; flex-direction: column; overflow: hidden; min-height: 0; }
+    .wa-panel.active { display: flex; }
+
+    /* ── Spinner / loading ───────────────────────────────── */
+    .center-box { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+    .spinner { width: 30px; height: 30px; border: 3px solid var(--border); border-top-color: var(--orange); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Shared table ────────────────────────────────────── */
+    .tbl-wrap { flex: 1; overflow-y: auto; min-height: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    thead th {
+      position: sticky; top: 0; z-index: 5; background: #ece8e1;
+      padding: 8px 10px; text-align: left; font-size: 9.5px; font-weight: 800;
+      letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: rgba(252,128,25,.035); }
+    tbody td { padding: 7px 10px; vertical-align: middle; }
+    .td-name { font-weight: 600; font-size: 12.5px; }
+    .td-sub  { font-size: 10px; color: var(--muted2); margin-top: 1px; }
+
+    /* Rating chips */
+    .chip { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; border: 1px solid transparent; }
+    .chip-OP   { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .chip-EE   { background: var(--orange-dim); color: var(--orange); border-color: rgba(252,128,25,.3); }
+    .chip-ME   { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+    .chip-MSE  { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .chip-DNME { background: var(--red-bg); color: var(--red); border-color: #fecaca; }
+    .chip-none { color: var(--muted2); font-style: italic; font-size: 11px; border: none; background: none; padding: 0; }
+
+    /* ── SUBMIT RATINGS ──────────────────────────────────── */
+
+    /* Emulate banner */
+    .emu-bar {
+      background: #1e3a5f; color: #fff; padding: 7px 14px;
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0; font-size: 12px;
+    }
+    .emu-bar select { font-size: 12px; padding: 3px 8px; border-radius: 5px; border: 1px solid rgba(255,255,255,.3); background: #1a3555; color: #fff; max-width: 260px; }
+    .emu-bar select option { background: #1a3555; color: #fff; }
+    .emu-bar button { padding: 3px 10px; border-radius: 5px; border: none; font-size: 11px; font-weight: 600; background: rgba(255,255,255,.15); color: #fff; cursor: pointer; }
+
+    /* Manager picker (HR) */
+    .mgr-bar {
+      background: #fffbeb; border-bottom: 1px solid #fcd34d;
+      padding: 7px 14px; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .mgr-bar label { font-size: 11px; font-weight: 700; color: #92400e; white-space: nowrap; }
+    .mgr-bar select { flex: 1; font-size: 12px; border: 1px solid #fcd34d; border-radius: 6px; padding: 4px 8px; background: #fff; max-height: 70px; }
+    .mgr-bar button { padding: 5px 12px; background: var(--amber); color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+    /* Scope + filter toolbar */
+    .sr-toolbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 8px 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+    }
+    .scope-toggle { display: flex; background: var(--bg); border-radius: 7px; padding: 2px; gap: 2px; border: 1px solid var(--border); }
+    .scope-btn { padding: 5px 13px; border-radius: 5px; border: none; font-size: 13px; font-weight: 600; background: none; color: var(--muted); cursor: pointer; }
+    .scope-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .sf-divider { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; margin: 0 2px; }
+    .sf-group-lbl { font-size: 10px; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
+    .sf-sel { padding: 5px 10px; border-radius: 6px; font-size: 13px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+    .sf-sel:focus { outline: none; border-color: var(--orange); }
+    .sf-sel.active { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); font-weight: 600; }
+    .sf-direct { max-width: 180px; }
+    .sf-direct.active { border-color: var(--blue); color: var(--blue); background: #eff6ff; font-weight: 600; }
+    .sf-clr { background: none; border: 1px solid var(--border); border-radius: 5px; color: var(--red); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 10px; }
+    .sf-clr:hover { background: var(--red-bg); }
+
+    /* Multiselect dropdown */
+    .msd-wrap { position: relative; }
+    .msd-btn {
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer; white-space: nowrap;
+      display: flex; align-items: center; gap: 5px; user-select: none;
+    }
+    .msd-btn:hover { border-color: var(--orange); }
+    .msd-btn.active { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); font-weight: 600; }
+    .msd-btn .msd-arrow { font-size: 9px; opacity: .5; }
+    .msd-panel {
+      position: absolute; top: calc(100% + 4px); left: 0; z-index: 200;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.12); min-width: 200px; max-width: 280px;
+      display: none; flex-direction: column;
+    }
+    .msd-panel.open { display: flex; }
+    .msd-search {
+      margin: 8px 8px 4px; padding: 5px 8px; border-radius: 5px;
+      border: 1px solid var(--border); font-size: 12px; outline: none;
+    }
+    .msd-search:focus { border-color: var(--orange); }
+    .msd-list { overflow-y: auto; max-height: 220px; padding: 4px 0; }
+    .msd-item {
+      display: flex; align-items: center; gap: 8px; padding: 5px 10px;
+      cursor: pointer; font-size: 12px; border-radius: 0;
+    }
+    .msd-item:hover { background: var(--bg); }
+    .msd-item input[type=checkbox] { accent-color: var(--orange); width: 13px; height: 13px; cursor: pointer; flex-shrink: 0; }
+    .msd-item label { cursor: pointer; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .msd-empty { padding: 10px; font-size: 12px; color: var(--muted2); text-align: center; }
+
+    /* Progress strip */
+    .prog-strip {
+      background: #f9f6f0; border-bottom: 1px solid var(--border);
+      padding: 6px 14px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .prog-lbl { font-size: 10px; font-weight: 700; color: var(--muted); white-space: nowrap; text-transform: uppercase; letter-spacing: .06em; }
+    .prog-track { flex: 1; height: 7px; background: #e5e0d8; border-radius: 20px; overflow: hidden; max-width: 260px; }
+    .prog-fill  { height: 100%; background: var(--green); border-radius: 20px; transition: width .5s; min-width: 0; }
+    .prog-detail { font-size: 12px; color: var(--text); font-weight: 500; }
+
+    /* Rating select */
+    .rating-sel { padding: 3px 6px; border-radius: 5px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); cursor: pointer; min-width: 90px; }
+    .rating-sel.dirty { border-color: var(--amber); background: var(--amber-bg); }
+
+    /* Submit footer */
+    .sr-footer {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 10px 14px; display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+    }
+    .submit-btn { padding: 8px 22px; background: var(--orange); color: #fff; border: none; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
+    .submit-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .sr-msg { font-size: 12px; color: var(--muted); }
+
+    /* Active emulate banner */
+    .emu-active-bar {
+      background: #5b21b6; color: #fff; padding: 5px 14px;
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0; font-size: 12px;
+    }
+    .emu-active-bar button { padding: 2px 8px; border-radius: 4px; border: none; font-size: 11px; font-weight: 600; background: rgba(255,255,255,.2); color: #fff; cursor: pointer; }
+
+    /* Two-column body layout */
+    .sr-body { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+    .sr-main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+
+    /* Distribution sidebar */
+    .sr-sidebar {
+      width: 220px; flex-shrink: 0; border-left: 1px solid var(--border);
+      background: var(--surface); overflow-y: auto; padding: 14px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sdb-title { font-size: 9.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+    .sdb-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .sdb-label { font-size: 10px; font-weight: 700; color: var(--muted); width: 28px; flex-shrink: 0; }
+    .sdb-bar-wrap { flex: 1; height: 7px; background: #e5e0d8; border-radius: 20px; overflow: hidden; }
+    .sdb-bar { height: 100%; border-radius: 20px; transition: width .4s; }
+    .sdb-bar.sdb-top  { background: #c2410c; }
+    .sdb-bar.sdb-core { background: #15803d; }
+    .sdb-bar.sdb-low  { background: #1d4ed8; }
+    .sdb-pct  { font-size: 11px; font-weight: 700; width: 32px; text-align: right; flex-shrink: 0; }
+    .sdb-tgt  { font-size: 10px; color: var(--muted2); width: 34px; flex-shrink: 0; }
+    .sdb-st   { font-size: 13px; flex-shrink: 0; }
+    .sdb-counts { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.8; border-top: 1px solid var(--border); padding-top: 8px; }
+    .sdb-counts strong { color: var(--text); }
+    .sdb-note { font-size: 10px; color: var(--amber); font-weight: 600; margin-top: 4px; }
+    /* Per-rating breakdown */
+    .sdb-rating-section { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+    .sdb-rating-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+    .sdb-r-chip { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; width: 40px; text-align: center; flex-shrink: 0; }
+    .sdb-r-bar-wrap { flex: 1; height: 5px; background: #e5e0d8; border-radius: 20px; overflow: hidden; }
+    .sdb-r-bar { height: 100%; border-radius: 20px; transition: width .4s; }
+    .sdb-r-cnt { font-size: 10px; font-weight: 700; color: var(--text); width: 52px; text-align: right; flex-shrink: 0; white-space: nowrap; }
+    .sdb-r-pct { color: var(--muted2); font-weight: 400; }
+
+    /* ── COLUMN CUSTOMIZER PANEL ─────────────────────────── */
+    .col-cust-overlay { position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:600;display:none;align-items:flex-start;justify-content:flex-end }
+    .col-cust-overlay.open { display:flex }
+    .col-cust-panel { width:320px;height:100%;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;box-shadow:-4px 0 20px rgba(0,0,0,.15) }
+    .col-cust-hdr { display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0 }
+    .col-cust-hdr h3 { font-size:14px;font-weight:700;margin:0 }
+    .col-cust-hdr button { background:none;border:none;font-size:16px;cursor:pointer;color:var(--muted);padding:2px 6px }
+    .col-cust-body { flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:4px }
+    .col-cust-hint { font-size:11px;color:var(--muted);margin-bottom:8px }
+    .col-row { display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;background:var(--bg);border:1px solid var(--border);cursor:grab;user-select:none }
+    .col-row:active { cursor:grabbing }
+    .col-row.dragging { opacity:.4 }
+    .col-row.drag-over { border-color:var(--orange);background:rgba(252,128,25,.08) }
+    .col-row.fixed { opacity:.5;cursor:default }
+    .col-drag { font-size:12px;color:var(--muted2);flex-shrink:0 }
+    .col-row input[type=checkbox] { accent-color:var(--orange);width:14px;height:14px;flex-shrink:0 }
+    .col-row-label { font-size:12px;font-weight:600;flex:1 }
+    .col-cust-footer { padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0 }
+    .col-cust-footer button { flex:1;padding:8px;border-radius:6px;border:none;font-size:12px;font-weight:600;cursor:pointer }
+    .col-apply-btn { background:var(--orange);color:#fff }
+    .col-reset-btn { background:var(--bg);color:var(--text);border:1px solid var(--border)!important }
+
+    /* Sidebar collapse toggle */
+    .sdb-toggle { position:absolute;left:-18px;top:50%;transform:translateY(-50%);width:18px;height:40px;background:var(--surface);border:1px solid var(--border);border-right:none;border-radius:6px 0 0 6px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:10px;color:var(--muted);z-index:2 }
+    .sr-sidebar { position:relative; }
+    .sr-sidebar.collapsed { width:0;padding:0;overflow:hidden;border:none }
+    .sr-sidebar.collapsed .sdb-toggle { left:-18px;border-right:none }
+
+    /* ── LIVE DISTRIBUTION ───────────────────────────────── */
+
+    /* Summary bar */
+    .dist-summary {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 8px 14px; flex-shrink: 0;
+    }
+    .dist-tiers { display: flex; gap: 0; }
+    .dt-cell { flex: 1; text-align: center; padding: 5px 6px; border-right: 1px solid var(--border); }
+    .dt-cell:last-child { border-right: none; }
+    .dt-lbl  { font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .dt-pct  { font-size: 19px; font-weight: 800; line-height: 1.2; margin: 2px 0; }
+    .dt-cnt  { font-size: 10px; color: var(--muted); cursor: pointer; }
+    .dt-cnt:hover { color: var(--orange); text-decoration: underline; }
+    .dt-bar  { height: 4px; border-radius: 4px; margin: 4px auto 0; max-width: 60px; transition: width .4s; }
+    .c-OP { background: #c2410c; } .c-EE { background: var(--orange); }
+    .c-ME { background: #15803d; } .c-MSE { background: #1d4ed8; }
+    .c-DNME { background: var(--red); } .c-UN { background: var(--amber); }
+
+    /* Filter bar */
+    .dist-filters {
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      padding: 7px 14px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex-shrink: 0;
+    }
+    .pill { padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: all .12s; }
+    .pill.active { border-color: var(--orange); background: var(--orange-dim); color: var(--orange); }
+    .dim-sel { padding: 3px 8px; border-radius: 5px; font-size: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
+    .dim-sel.active { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); }
+    .dist-meta { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .dist-count { font-size: 11px; color: var(--muted); }
+    .refresh-btn { padding: 3px 10px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .refresh-btn:hover { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); }
+    .refresh-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Quick-rate save bar */
+    .qr-save-bar {
+      background: var(--amber-bg); border-bottom: 1px solid #fcd34d;
+      padding: 6px 14px; display: none; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .qr-save-btn { padding: 5px 14px; background: var(--green); color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .qr-save-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .quick-sel { padding: 3px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+    .sp { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .sp-locked  { background: #1e3a5f; color: #fff; }
+    .sp-rated   { background: var(--green-bg); color: var(--green); }
+    .sp-pending { background: var(--amber-bg); color: var(--amber); }
+
+    /* Promo toggle */
+    .promo-sel { padding: 2px 5px; border-radius: 4px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+    .promo-sel.dirty { border-color: var(--amber); background: var(--amber-bg); }
+    .promo-yes { color: var(--green); font-size: 11px; font-weight: 700; }
+    .promo-no  { color: var(--red);   font-size: 11px; font-weight: 700; }
+
+    /* History button */
+    .hist-btn { background: none; border: none; cursor: pointer; font-size: 14px; padding: 1px 4px; border-radius: 4px; opacity: .6; transition: opacity .15s; }
+    .hist-btn:hover { opacity: 1; background: var(--bg); }
+
+    /* Audit modal */
+    .audit-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(0,0,0,.45); display: none;
+      align-items: center; justify-content: center;
+    }
+    .audit-overlay.open { display: flex; }
+    .audit-modal {
+      background: var(--surface); border-radius: 12px;
+      width: min(560px, 96vw); max-height: 78vh;
+      display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,.28); overflow: hidden;
+    }
+    .audit-hdr {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: flex-start; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .audit-hdr-name { font-size: 13px; font-weight: 700; }
+    .audit-hdr-sub  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .audit-close { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--muted2); line-height: 1; padding: 0 2px; }
+    .audit-close:hover { color: var(--text); }
+    .audit-body { overflow-y: auto; flex: 1; }
+    .audit-entry {
+      padding: 11px 18px; border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: start;
+    }
+    .audit-entry:last-child { border-bottom: none; }
+    .audit-action { font-size: 12px; font-weight: 600; grid-column: 1; }
+    .audit-ts     { font-size: 10px; color: var(--muted2); grid-column: 2; text-align: right; white-space: nowrap; }
+    .audit-by     { font-size: 11px; color: var(--muted); grid-column: 1; }
+    .audit-notes  { font-size: 10px; color: var(--muted2); grid-column: 1 / -1; margin-top: 2px; }
+    .audit-empty  { padding: 32px; text-align: center; color: var(--muted2); font-size: 12px; }
+    .audit-spinner { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 32px; color: var(--muted); }
+
+    /* ── Analytics ──────────────────────────────────────────── */
+    #panel-analytics { overflow-y: auto; }
+    .an-stat-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .an-stat {
+      flex: 1; min-width: 130px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .an-stat-val { font-size: 26px; font-weight: 800; color: var(--orange); line-height: 1.1; }
+    .an-stat-lbl { font-size: 11px; font-weight: 600; color: var(--text); margin-top: 4px; }
+    .an-stat-sub { font-size: 10px; color: var(--muted2); margin-top: 2px; }
+    .an-row { display: flex; gap: 14px; }
+    .an-card { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+    .an-card-full { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .an-card-title { font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 14px; letter-spacing: .02em; text-transform: uppercase; }
+    .an-section-hdr { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 10px; }
+    .an-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .an-table th { text-align: left; font-size: 10px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--border); padding: 6px 8px; white-space: nowrap; text-transform: uppercase; letter-spacing: .03em; }
+    .an-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .an-table tbody tr:last-child td { border-bottom: none; }
+    .an-table tbody tr:hover td { background: var(--orange-dim); }
+    .an-mgr-row { cursor: pointer; }
+    .an-mgr-row td { background: #fafaf9; font-weight: 600; }
+    .an-mgr-row:hover td { background: var(--orange-dim) !important; }
+    .an-dir-row td { background: var(--surface); font-weight: 400; }
+    .an-dir-row:hover td { background: var(--orange-dim) !important; }
+    .an-promo-card { border-radius: 10px; padding: 14px 18px; min-width: 120px; }
+    .an-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .an-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+    .an-legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    .an-gap-up   { font-size: 11px; color: var(--red); font-weight: 600; }
+    .an-gap-down { font-size: 11px; color: var(--green); font-weight: 600; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1a1814; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 13px;
+      z-index: 999; transition: transform .25s; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────── -->
+<div class="wa-hdr">
+  <div class="wa-brand">⚖️ Calibration <small id="wa-cycle"></small></div>
+  <nav class="wa-tabs" id="wa-tabs" style="display:none">
+    <button class="wa-tab" id="tab-sr"        onclick="switchTab('sr')">📋 Rating &amp; Promotion Inputs</button>
+    <button class="wa-tab" id="tab-dist"      onclick="switchTab('dist')">📊 Live Distribution</button>
+    <button class="wa-tab" id="tab-analytics" onclick="switchTab('analytics')">📈 Analytics</button>
+  </nav>
+  <div class="wa-user">
+    <span class="wa-email-lbl" id="wa-email"></span>
+    <span class="role-badge"   id="wa-role"></span>
+  </div>
+</div>
+
+<!-- ── Init loading (shown until session loads) ──────────── -->
+<div class="wa-panel active" id="panel-init">
+  <div class="center-box"><div class="spinner"></div><div style="font-size:12px;color:var(--muted)">Loading…</div></div>
+</div>
+
+<!-- ── Submit Ratings panel ───────────────────────────────── -->
+<div class="wa-panel" id="panel-sr">
+  <!-- Emulate picker (HR_Admin only) -->
+  <div class="emu-bar" id="sr-emu" style="display:none">
+    <span>👁 View as:</span>
+    <input id="sr-emu-search" type="text" placeholder="Search manager…"
+      oninput="filterEmuOptions(this.value)"
+      style="font-size:12px;padding:3px 8px;border-radius:5px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;width:200px;outline:none">
+    <select id="sr-emu-sel" onchange="applyEmulate()" size="1" style="max-width:280px"></select>
+    <button onclick="clearEmulate()">✕ Clear</button>
+    <span id="sr-emu-role" style="font-size:11px;opacity:.6"></span>
+  </div>
+  <!-- Active emulation banner -->
+  <div class="emu-active-bar" id="sr-emu-active" style="display:none">
+    <span>🔵 Emulating:</span>
+    <strong id="sr-emu-who"></strong>
+    <span id="sr-emu-who-role" style="opacity:.7;font-size:11px"></span>
+    <button onclick="clearEmulate()" style="margin-left:auto">✕ Stop emulating</button>
+  </div>
+  <!-- HR manager filter -->
+  <div class="mgr-bar" id="sr-mgr-bar" style="display:none">
+    <label>👤 View manager:</label>
+    <select id="sr-mgr-sel" style="min-width:220px;font-size:12px;padding:4px 8px;border-radius:5px;border:1px solid var(--border)">
+      <option value="">— select a manager —</option>
+    </select>
+    <button onclick="srRaw=null;srLoadData()">Load →</button>
+  </div>
+
+  <!-- Two-column body -->
+  <div class="sr-body">
+    <!-- Left: toolbar + table -->
+    <div class="sr-main">
+      <!-- Scope + local filters -->
+      <div class="sr-toolbar" id="sr-toolbar" style="display:none">
+        <div class="scope-toggle" id="sr-scope" style="display:none">
+          <button class="scope-btn active" id="sr-sc-d" onclick="setSrScope('direct')">👤 My Direct Reports</button>
+          <button class="scope-btn"        id="sr-sc-a" onclick="setSrScope('all')">🌳 My Full Span</button>
+        </div>
+        <select class="sf-sel sf-direct" id="sr-direct" style="display:none" onchange="applySrDirect()">
+          <option value="">👥 Full Span</option>
+        </select>
+        <div class="sf-divider" id="sr-filter-divider"></div>
+        <span class="sf-group-lbl">Filter:</span>
+        <div class="msd-wrap" id="msd-band">
+          <button class="msd-btn" id="msd-band-btn" onclick="toggleMsd('band',event)">Band <span class="msd-arrow">▾</span></button>
+          <div class="msd-panel" id="msd-band-panel">
+            <input class="msd-search" type="text" placeholder="Search bands…" oninput="msdSearch('band',this.value)">
+            <div class="msd-list" id="msd-band-list"></div>
+          </div>
+        </div>
+        <div class="msd-wrap" id="msd-desig">
+          <button class="msd-btn" id="msd-desig-btn" onclick="toggleMsd('desig',event)">Designation <span class="msd-arrow">▾</span></button>
+          <div class="msd-panel" id="msd-desig-panel">
+            <input class="msd-search" type="text" placeholder="Search designations…" oninput="msdSearch('desig',this.value)">
+            <div class="msd-list" id="msd-desig-list"></div>
+          </div>
+        </div>
+        <div class="msd-wrap" id="msd-mgrf">
+          <button class="msd-btn" id="msd-mgrf-btn" onclick="toggleMsd('mgrf',event)">Manager <span class="msd-arrow">▾</span></button>
+          <div class="msd-panel" id="msd-mgrf-panel">
+            <input class="msd-search" type="text" placeholder="Search managers…" oninput="msdSearch('mgrf',this.value)">
+            <div class="msd-list" id="msd-mgrf-list"></div>
+          </div>
+        </div>
+        <span id="sr-fcnt" style="font-size:12px;color:var(--muted);font-weight:600"></span>
+        <button class="sf-clr" id="sr-clr" onclick="clearSrFilters()" style="display:none">✕ Clear filters</button>
+        <div style="position:relative;margin-left:auto">
+          <input id="sr-search" type="text" placeholder="Search name or email…"
+            style="padding:4px 28px 4px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--surface);color:var(--text);outline:none;width:200px"
+            oninput="onSrSearch(this.value)"
+            onfocus="this.style.borderColor='var(--orange)'"
+            onblur="this.style.borderColor='var(--border)'">
+          <span id="sr-search-clr" onclick="clearSrSearch()" title="Clear"
+            style="display:none;position:absolute;right:7px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:12px;color:var(--muted)">✕</span>
+        </div>
+        <button class="refresh-btn" id="sr-col-btn" onclick="openColCustomizer()">⚙ Columns</button>
+        <button class="refresh-btn" id="sr-refresh-btn" onclick="srRefresh()">🔄 Refresh</button>
+      </div>
+      <!-- Progress -->
+      <div class="prog-strip" id="sr-prog" style="display:none">
+        <span class="prog-lbl">Progress</span>
+        <div class="prog-track"><div class="prog-fill" id="sr-pbar" style="width:0%"></div></div>
+        <span class="prog-detail" id="sr-pdetail"></span>
+      </div>
+      <!-- Table -->
+      <div class="tbl-wrap" id="sr-tbl" style="display:none">
+        <table><thead><tr id="sr-thead"></tr></thead><tbody id="sr-tbody"></tbody></table>
+      </div>
+      <!-- States -->
+      <div class="center-box" id="sr-loading"><div class="spinner"></div><div style="font-size:12px;color:var(--muted)">Loading…</div></div>
+      <div class="center-box" id="sr-empty" style="display:none"><div style="font-size:28px">👥</div><div style="color:var(--muted)">No employees to show</div></div>
+    </div>
+
+    <!-- Right: distribution sidebar -->
+    <div class="sr-sidebar" id="sr-sidebar" style="display:none">
+      <button class="sdb-toggle" id="sdb-toggle" onclick="toggleSrSidebar()" title="Collapse">›</button>
+      <div class="sdb-title">Distribution</div>
+      <div id="sr-dist-bars">
+        <div class="sdb-row">
+          <div class="sdb-label">Top</div>
+          <div class="sdb-bar-wrap"><div class="sdb-bar sdb-top" id="sr-barTop" style="width:0%"></div></div>
+          <div class="sdb-pct" id="sr-pctTop">0%</div>
+          <div class="sdb-tgt" id="sr-tgtTop"></div>
+          <div class="sdb-st"  id="sr-stTop"></div>
+        </div>
+        <div class="sdb-row">
+          <div class="sdb-label">Core</div>
+          <div class="sdb-bar-wrap"><div class="sdb-bar sdb-core" id="sr-barCore" style="width:0%"></div></div>
+          <div class="sdb-pct" id="sr-pctCore">0%</div>
+          <div class="sdb-tgt" id="sr-tgtCore"></div>
+          <div class="sdb-st"  id="sr-stCore"></div>
+        </div>
+        <div class="sdb-row">
+          <div class="sdb-label">Low</div>
+          <div class="sdb-bar-wrap"><div class="sdb-bar sdb-low" id="sr-barLow" style="width:0%"></div></div>
+          <div class="sdb-pct" id="sr-pctLow">0%</div>
+          <div class="sdb-tgt" id="sr-tgtLow"></div>
+          <div class="sdb-st"  id="sr-stLow"></div>
+        </div>
+      </div>
+      <div class="sdb-counts" id="sr-dist-counts">
+        Rated: <strong id="sr-cntRated">—</strong> &nbsp;·&nbsp;
+        Unrated: <strong id="sr-cntUnrated">—</strong> &nbsp;·&nbsp;
+        Total: <strong id="sr-cntTotal">—</strong>
+      </div>
+      <div class="sdb-note" id="sr-dist-note"></div>
+      <!-- Per-rating breakdown -->
+      <div class="sdb-rating-section" id="sr-rating-breakdown" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="sr-footer" id="sr-footer" style="display:none">
+    <button class="submit-btn" id="sr-sub-btn" onclick="doSubmit()" disabled>Submit Ratings</button>
+    <span class="sr-msg" id="sr-msg"></span>
+  </div>
+</div>
+
+<!-- ── Live Distribution panel ────────────────────────────── -->
+<div class="wa-panel" id="panel-dist">
+  <!-- Summary -->
+  <div class="dist-summary" id="dist-summary" style="display:none">
+    <div class="dist-tiers" id="dist-tiers"></div>
+  </div>
+  <!-- Filter bar -->
+  <div class="dist-filters" id="dist-filters" style="display:none">
+    <div id="dist-pills" style="display:flex;gap:3px;flex-wrap:wrap"></div>
+    <div class="msd-wrap" id="dmsd-dept">
+      <button class="msd-btn" id="dmsd-dept-btn" onclick="toggleDMsd('dept',event)">Department <span class="msd-arrow">▾</span></button>
+      <div class="msd-panel" id="dmsd-dept-panel">
+        <input class="msd-search" type="text" placeholder="Search…" oninput="dMsdSearch('dept',this.value)">
+        <div class="msd-list" id="dmsd-dept-list"></div>
+      </div>
+    </div>
+    <div class="msd-wrap" id="dmsd-band">
+      <button class="msd-btn" id="dmsd-band-btn" onclick="toggleDMsd('band',event)">Grade <span class="msd-arrow">▾</span></button>
+      <div class="msd-panel" id="dmsd-band-panel">
+        <input class="msd-search" type="text" placeholder="Search…" oninput="dMsdSearch('band',this.value)">
+        <div class="msd-list" id="dmsd-band-list"></div>
+      </div>
+    </div>
+    <div class="msd-wrap" id="dmsd-desig">
+      <button class="msd-btn" id="dmsd-desig-btn" onclick="toggleDMsd('desig',event)">Designation <span class="msd-arrow">▾</span></button>
+      <div class="msd-panel" id="dmsd-desig-panel">
+        <input class="msd-search" type="text" placeholder="Search…" oninput="dMsdSearch('desig',this.value)">
+        <div class="msd-list" id="dmsd-desig-list"></div>
+      </div>
+    </div>
+    <div class="msd-wrap" id="dmsd-loc">
+      <button class="msd-btn" id="dmsd-loc-btn" onclick="toggleDMsd('loc',event)">Location <span class="msd-arrow">▾</span></button>
+      <div class="msd-panel" id="dmsd-loc-panel">
+        <input class="msd-search" type="text" placeholder="Search…" oninput="dMsdSearch('loc',this.value)">
+        <div class="msd-list" id="dmsd-loc-list"></div>
+      </div>
+    </div>
+    <div class="dist-meta">
+      <span class="dist-count" id="dist-cnt"></span>
+      <button class="refresh-btn" id="dist-refresh-btn" onclick="distRefresh()">🔄 Refresh</button>
+    </div>
+  </div>
+  <!-- Quick-rate save bar -->
+  <div class="qr-save-bar" id="qr-bar">
+    <button class="qr-save-btn" id="qr-btn" onclick="distSave()">💾 Save 0 changes</button>
+    <input id="qr-notes" type="text" placeholder="Add a note for audit log (optional)…"
+      style="flex:1;min-width:180px;max-width:380px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--surface);color:var(--text);outline:none">
+    <span style="font-size:11px;color:var(--amber)">Unsaved changes</span>
+  </div>
+  <!-- Table -->
+  <div class="tbl-wrap" id="dist-tbl" style="display:none">
+    <table><thead><tr id="dist-thead"></tr></thead><tbody id="dist-tbody"></tbody></table>
+  </div>
+  <!-- States -->
+  <div class="center-box" id="dist-loading"><div class="spinner"></div><div style="font-size:12px;color:var(--muted)">Loading…</div></div>
+  <div class="center-box" id="dist-empty" style="display:none"><div style="font-size:28px">📊</div><div style="color:var(--muted)">No employees match filters</div></div>
+</div>
+
+<!-- ── Analytics panel ────────────────────────────────────── -->
+<div class="wa-panel" id="panel-analytics">
+  <div class="center-box" id="an-loading"><div class="spinner"></div><div style="font-size:12px;color:var(--muted)">Building analytics…</div></div>
+  <div id="an-content" style="display:none;flex-direction:column;gap:14px;padding:16px">
+    <!-- Toolbar -->
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,.06)">
+      <div class="an-section-hdr" style="margin:0">Calibration Summary</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <!-- HR-only: View as manager -->
+        <div id="an-viewas-wrap" style="display:none;align-items:center;gap:6px;padding-right:8px;border-right:1px solid var(--border)">
+          <label style="font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap">View as:</label>
+          <select id="an-mgr-sel" style="font-size:12px;padding:4px 8px;border-radius:5px;border:1px solid var(--border);background:var(--bg);color:var(--text);min-width:180px" onchange="onAnViewAsChange()">
+            <option value="">— All employees —</option>
+          </select>
+        </div>
+        <!-- Scope toggle: shown for managers and HR-view-as -->
+        <div id="an-scope-wrap" style="display:none">
+          <div class="scope-toggle">
+            <button class="scope-btn active" id="an-sc-d" onclick="setAnScope('direct')">👤 Directs</button>
+            <button class="scope-btn" id="an-sc-a" onclick="setAnScope('all')">🌳 Full Span</button>
+          </div>
+        </div>
+        <!-- Divider before filters -->
+        <div style="width:1px;height:20px;background:var(--border);margin:0 2px"></div>
+        <span style="font-size:11px;font-weight:600;color:var(--muted)">Filter:</span>
+        <div class="msd-wrap" id="amsd-band">
+          <button class="msd-btn" id="amsd-band-btn" onclick="toggleAMsd('band',event)">Grade <span class="msd-arrow">▾</span></button>
+          <div class="msd-panel" id="amsd-band-panel">
+            <input class="msd-search" type="text" placeholder="Search…" oninput="aMsdSearch('band',this.value)">
+            <div class="msd-list" id="amsd-band-list"></div>
+          </div>
+        </div>
+        <div class="msd-wrap" id="amsd-desig">
+          <button class="msd-btn" id="amsd-desig-btn" onclick="toggleAMsd('desig',event)">Designation <span class="msd-arrow">▾</span></button>
+          <div class="msd-panel" id="amsd-desig-panel">
+            <input class="msd-search" type="text" placeholder="Search…" oninput="aMsdSearch('desig',this.value)">
+            <div class="msd-list" id="amsd-desig-list"></div>
+          </div>
+        </div>
+        <div class="msd-wrap" id="amsd-mgr">
+          <button class="msd-btn" id="amsd-mgr-btn" onclick="toggleAMsd('mgr',event)">Manager <span class="msd-arrow">▾</span></button>
+          <div class="msd-panel" id="amsd-mgr-panel">
+            <input class="msd-search" type="text" placeholder="Search…" oninput="aMsdSearch('mgr',this.value)">
+            <div class="msd-list" id="amsd-mgr-list"></div>
+          </div>
+        </div>
+        <div style="width:1px;height:20px;background:var(--border);margin:0 2px"></div>
+        <button class="refresh-btn" id="an-refresh-btn" onclick="analyticsRefresh()">🔄 Refresh</button>
+      </div>
+    </div>
+    <!-- Summary cards -->
+    <div>
+      <div class="an-stat-row" id="an-summary"></div>
+    </div>
+    <!-- Row: Overall + Promo -->
+    <div class="an-row">
+      <div class="an-card" style="flex:1.4">
+        <div class="an-card-title">Overall Rating Distribution</div>
+        <div id="an-overall"></div>
+      </div>
+      <div class="an-card" style="flex:1">
+        <div class="an-card-title">Promotion Recommendations</div>
+        <div id="an-promo"></div>
+      </div>
+    </div>
+    <!-- Row: Grade + Dept -->
+    <div class="an-row">
+      <div class="an-card">
+        <div class="an-card-title">Grade-wise Rating Distribution</div>
+        <div id="an-grade"></div>
+      </div>
+      <div class="an-card">
+        <div class="an-card-title">Department-wise Rating Distribution</div>
+        <div id="an-dept"></div>
+      </div>
+    </div>
+    <!-- Manager tree -->
+    <div class="an-card-full">
+      <div class="an-card-title">Manager-wise Distribution <span style="font-size:10px;font-weight:400;color:var(--muted)">— click a manager row to expand direct reports</span></div>
+      <div id="an-managers"></div>
+    </div>
+    <!-- Self vs Manager alignment -->
+    <div class="an-card-full">
+      <div class="an-card-title">Self vs Manager Rating Gaps <span style="font-size:10px;font-weight:400;color:var(--muted)">— employees where self-rating ≠ manager rating</span></div>
+      <div id="an-align"></div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+</div>
+
+<!-- ── Audit history modal ─────────────────────────────────── -->
+<div class="audit-overlay" id="audit-overlay" onclick="closeAuditModal(event)">
+  <div class="audit-modal">
+    <div class="audit-hdr">
+      <div>
+        <div class="audit-hdr-name" id="audit-emp-name">—</div>
+        <div class="audit-hdr-sub">Rating &amp; Promotion Change History</div>
+      </div>
+      <button class="audit-close" onclick="document.getElementById('audit-overlay').classList.remove('open')">✕</button>
+    </div>
+    <div class="audit-body" id="audit-body">
+      <div class="audit-spinner"><div class="spinner"></div> Loading…</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────
+const RATING_CODES = ['OP','EE','ME','MSE','DNME'];
+
+// ─── State ───────────────────────────────────────────────────
+let session  = null;
+let srRaw    = null;   // getSidebarData result
+let distRaw  = null;   // getScopedDistributionData result
+
+let srScope       = 'direct';
+let srEmulateAs   = '';
+let srDirty       = new Set();
+let srFilters     = { directEmail:'', band:[], desig:[], mgr:[] };
+let srSearch      = '';
+let srSort        = { col: null, dir: 'asc' };
+let _srBootDataReady = false;   // true when allManagers/allPanelists loaded from boot
+
+let distPill      = 'all';
+let distPending   = {};
+let distFilters   = { dept:[], band:[], desig:[], loc:[] };
+let anFilters     = { band:[], desig:[], mgr:[] };
+let anViewAs      = '';
+let anScope       = 'direct';
+
+// ─── Boot ────────────────────────────────────────────────────
+google.script.run
+  .withSuccessHandler(onSession)
+  .withFailureHandler(e => showToast('❌ ' + (e.message || e)))
+  .getWebAppSession();
+
+function onSession(s) {
+  session = s;
+  hide('panel-init');
+
+  if (!s.authorised) {
+    const init = document.getElementById('panel-init');
+    init.style.display = 'flex';
+    init.innerHTML = `<div class="center-box">
+      <div style="font-size:36px">🔒</div>
+      <div style="font-size:15px;font-weight:700">Access Denied</div>
+      <div style="font-size:13px;color:var(--muted)">${esc(s.email)} is not listed in the Access Control sheet.</div>
+      <div style="font-size:12px;color:var(--muted2)">Contact your HR Administrator to get access.</div>
+    </div>`;
+    return;
+  }
+
+  // Header
+  document.getElementById('wa-cycle').textContent = s.cycleName;
+  document.getElementById('wa-email').textContent  = s.email;
+  const badge = document.getElementById('wa-role');
+  badge.textContent = s.role;
+  badge.className   = 'role-badge role-' + s.role;
+
+  // Show tabs
+  show('wa-tabs');
+
+  const isHR = s.role === 'HR_BP' || s.role === 'HR_Admin';
+
+  // Pre-populate SR manager dropdown + emulate list from boot data (HR only)
+  if (isHR && s.allManagers && s.allManagers.length) {
+    const sel = document.getElementById('sr-mgr-sel');
+    sel.innerHTML = '<option value="">— select a manager —</option>';
+    s.allManagers.forEach(m => {
+      const o = document.createElement('option');
+      o.value = m.email; o.textContent = m.name || m.email;
+      sel.appendChild(o);
+    });
+    if (s.allPanelists && s.allPanelists.length) {
+      _allPanelists = s.allPanelists;
+    }
+    _srBootDataReady = true;
+  }
+
+  // Default tab: honour ?tab= URL param, else HR→distribution, managers→submit
+  const params   = new URLSearchParams(window.location.search);
+  const tabParam = params.get('tab');
+  const validTabs = ['sr', 'dist', 'analytics'];
+  switchTab(validTabs.includes(tabParam) ? tabParam : 'sr');
+}
+
+// ─── Tab navigation ──────────────────────────────────────────
+function switchTab(name) {
+  ['sr','dist','analytics'].forEach(t => {
+    document.getElementById('panel-' + t).classList.toggle('active', t === name);
+    document.getElementById('tab-' + t).classList.toggle('active', t === name);
+  });
+  if (name === 'sr') {
+    if (!srRaw) {
+      const isHR = session && (session.role === 'HR_BP' || session.role === 'HR_Admin');
+      if (isHR && _srBootDataReady && !srEmulateAs) {
+        _showSrManagerPrompt();
+      } else {
+        srLoadData();
+      }
+    }
+  }
+  if (name === 'dist' && !distRaw) distLoad();
+  if (name === 'analytics') analyticsLoad();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SUBMIT RATINGS
+// ═══════════════════════════════════════════════════════════════
+
+function _showSrManagerPrompt() {
+  // Show manager bar (already populated from boot) + prompt, no server call
+  document.getElementById('sr-mgr-bar').style.display = '';
+  if (session.role === 'HR_Admin') {
+    document.getElementById('sr-emu').style.display = '';
+    _buildEmuDropdown(_allPanelists, srEmulateAs);
+  }
+  document.getElementById('sr-empty').innerHTML =
+    '<div style="font-size:32px">📋</div>' +
+    '<div style="font-weight:600;font-size:13px;color:var(--text)">Select a manager to view their team</div>' +
+    '<div style="font-size:12px;color:var(--muted)">Choose from the dropdown above, then click Load</div>';
+  srSt('empty');
+  document.getElementById('sr-footer').style.display = 'none';
+  document.getElementById('sr-sidebar').style.display = 'none';
+  document.getElementById('sr-toolbar').style.display = 'none';
+  srRaw = {};  // mark as initialised so switchTab doesn't re-call
+}
+
+function srLoadData() {
+  srSt('loading');
+  const isHR = session.role === 'HR_BP' || session.role === 'HR_Admin';
+  const sel  = document.getElementById('sr-mgr-sel');
+  // Single-select: use sel.value directly; filter out blank
+  const mgrs = (isHR && !srEmulateAs && sel.value) ? [sel.value] : [];
+  // Tell backend to skip rebuilding allManagers/allPanelists already cached from boot
+  const skipManagerData = _srBootDataReady;
+  google.script.run
+    .withSuccessHandler(onSrData)
+    .withFailureHandler(e => { showToast('❌ ' + e.message); srSt('empty'); })
+    .getSidebarData(mgrs, srScope, srEmulateAs, skipManagerData);
+}
+
+function onSrData(data) {
+  srRaw = data;
+  if (data.error) { showToast('❌ ' + data.error); srSt('empty'); return; }
+
+  const role    = data.role;
+  const isHR    = role === 'HR_BP' || role === 'HR_Admin';
+  const isMgr   = role === 'Manager';
+  const emps    = data.employees || [];
+
+  // Emulate picker (HR_Admin only)
+  const emuBar = document.getElementById('sr-emu');
+  const emuActiveBar = document.getElementById('sr-emu-active');
+  if (data.callerRole === 'HR_Admin') {
+    emuBar.style.display = '';
+    // Use server-returned panelists if available; otherwise keep the cached list from boot
+    const panelistsToUse = (data.allPanelists && data.allPanelists.length)
+      ? data.allPanelists : _allPanelists;
+    _buildEmuDropdown(panelistsToUse, srEmulateAs);
+    // Active emulation banner
+    if (srEmulateAs) {
+      emuActiveBar.style.display = '';
+      const p = (data.allPanelists || []).find(x => x.email === srEmulateAs);
+      document.getElementById('sr-emu-who').textContent = (p && p.name && p.name !== srEmulateAs) ? p.name : srEmulateAs;
+      document.getElementById('sr-emu-who-role').textContent = '(' + role + ')';
+    } else {
+      emuActiveBar.style.display = 'none';
+    }
+    document.getElementById('sr-emu-role').textContent = srEmulateAs ? 'Role: ' + role : '';
+  } else {
+    emuBar.style.display = 'none';
+    emuActiveBar.style.display = 'none';
+  }
+
+  // Manager picker (HR non-emulating)
+  const mgrBar = document.getElementById('sr-mgr-bar');
+  if (isHR && !srEmulateAs) {
+    mgrBar.style.display = '';
+    // Populate dropdown from server data only if not already loaded from boot
+    const sel = document.getElementById('sr-mgr-sel');
+    if (sel.options.length <= 1 && (data.allManagers || []).length) {
+      sel.innerHTML = '<option value="">— select a manager —</option>';
+      (data.allManagers || []).forEach(m => {
+        const o = document.createElement('option');
+        o.value = m.email; o.textContent = m.name || m.email;
+        sel.appendChild(o);
+      });
+    }
+    // No employees returned (no manager selected) — show prompt
+    if (emps.length === 0) {
+      document.getElementById('sr-empty').innerHTML =
+        '<div style="font-size:32px">📋</div>' +
+        '<div style="font-weight:600;font-size:13px;color:var(--text)">Select a manager to view their team</div>' +
+        '<div style="font-size:12px;color:var(--muted)">Choose from the dropdown above, then click Load</div>';
+      srSt('empty');
+      document.getElementById('sr-footer').style.display = 'none';
+      document.getElementById('sr-sidebar').style.display = 'none';
+      document.getElementById('sr-toolbar').style.display = 'none';
+      return;
+    }
+  } else {
+    mgrBar.style.display = 'none';
+  }
+
+  // Toolbar
+  document.getElementById('sr-toolbar').style.display = '';
+  // Scope toggle: show for managers OR when emulating (backend always does BFS when emulating)
+  const showScope = isMgr || !!srEmulateAs;
+  document.getElementById('sr-scope').style.display = showScope ? '' : 'none';
+  document.getElementById('sr-sc-d').classList.toggle('active', srScope === 'direct');
+  document.getElementById('sr-sc-a').classList.toggle('active', srScope === 'all');
+
+  // Direct dropdown
+  const directSel = document.getElementById('sr-direct');
+  directSel.style.display = (showScope && srScope === 'all') ? '' : 'none';
+  if (showScope && srScope === 'all') buildSrDirectDd(emps, data.email);
+
+  // Local filter dropdowns
+  buildSrFilterDds(emps);
+
+  // Progress
+  updateSrProgress(data);
+
+  // Distribution sidebar — use client-side compute for consistency with filtered renders
+  if (data.distribution || data.employees) {
+    const emps = data.employees || [];
+    renderSrDistribution(_computeDistFromList(emps, data), computeRatingCountsFromList(emps, data));
+    document.getElementById('sr-sidebar').style.display = '';
+    initSrSidebarState();
+  }
+
+  // Table
+  renderSrTable(data);
+
+  // Footer
+  document.getElementById('sr-footer').style.display = '';
+  updateSrBtn();
+
+  // Re-enable refresh button
+  const rfBtn = document.getElementById('sr-refresh-btn');
+  if (rfBtn) { rfBtn.disabled = false; rfBtn.textContent = '🔄 Refresh'; }
+}
+
+function renderSrTable(data) {
+  const emps      = data.employees || [];
+  const ratings   = data.ratings   || {};
+  const role      = data.role;
+  const isHR      = role === 'HR_BP' || role === 'HR_Admin';
+  const ratingCol = { Manager:'L1_Rating', HR_BP:'HR_BP_Rating', HR_Admin:'HR_BP_Rating' }[role] || 'L1_Rating';
+  const colHeader = { Manager:'New Rating', HR_BP:'HR Override', HR_Admin:'HR Override' }[role] || 'New Rating';
+  const showMgr   = isHR || srScope === 'all';
+
+  // Filter
+  const list = filterSrList(emps);
+  const fcnt = document.getElementById('sr-fcnt');
+  const clrBtn = document.getElementById('sr-clr');
+  const hasF = srFilters.directEmail || srFilters.band.length || srFilters.desig.length || srFilters.mgr.length || srSearch;
+  fcnt.textContent  = hasF ? list.length + ' of ' + emps.length : '';
+  clrBtn.style.display = hasF ? '' : 'none';
+
+  // Always update progress + distribution from filtered list
+  _updateProgressFromList(list, data);
+  if (data.distribution) {
+    renderSrDistribution(_computeDistFromList(list, data), computeRatingCountsFromList(list, data));
+  }
+
+  if (list.length === 0) { srSt('empty'); return; }
+
+  // Column config — filter out 'manager' if not showMgr
+  const colCfg = loadColConfig();
+  const visCols = colCfg.filter(c => c.vis && (c.key !== 'manager' || showMgr));
+
+  // Build headers
+  const tr = document.getElementById('sr-thead');
+  tr.innerHTML = '';
+  const SORTABLE = new Set(['Name', colHeader, 'Promo', 'Final']);
+  visCols.forEach(c => SORTABLE.add(c.label));
+
+  const allHeaders = [
+    { label:'Name', key:'name' },
+    ...visCols,
+    { label:colHeader, key:'newRating' },
+    { label:'Promo', key:'promoRec' },
+    { label:'Notes', key:'notes' },
+    { label:'', key:'actions' },
+  ];
+
+  allHeaders.forEach(({ label }) => {
+    const th = document.createElement('th');
+    if (label && SORTABLE.has(label)) {
+      const arrow = srSort.col === label ? (srSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+      th.innerHTML = esc(label) + `<span style="opacity:.5;font-size:9px">${arrow}</span>`;
+      th.style.cursor = 'pointer';
+      th.onclick = () => {
+        if (srSort.col === label) srSort.dir = srSort.dir === 'asc' ? 'desc' : 'asc';
+        else { srSort.col = label; srSort.dir = 'asc'; }
+        if (srRaw) renderSrTable(srRaw);
+      };
+    } else { th.textContent = label; }
+    tr.appendChild(th);
+  });
+
+  // Sort
+  const sortedList = [...list];
+  if (srSort.col) {
+    const col = srSort.col;
+    const rats = ratings;
+    const keyFn = e => {
+      const id = String(e['Employee ID'] || '').trim();
+      const snap = rats[id] || {};
+      if (col === 'Name')   return String(e['Name'] || '').toLowerCase();
+      if (col === 'Promo')  return String(snap['Promotion_Rec'] || '');
+      if (col === 'Final')  return String(snap['Final_Rating'] || '');
+      if (col === colHeader) return String(snap[ratingCol] || '');
+      const matched = visCols.find(c => c.label === col);
+      if (matched) return _srColValue(matched.key, e, snap, false);
+      return '';
+    };
+    const dir = srSort.dir === 'asc' ? 1 : -1;
+    sortedList.sort((a, b) => { const av = keyFn(a), bv = keyFn(b); return dir * (av < bv ? -1 : av > bv ? 1 : 0); });
+  }
+
+  // Rows
+  const tbody = document.getElementById('sr-tbody');
+  tbody.innerHTML = '';
+  srDirty.clear();
+
+  sortedList.forEach(emp => {
+    const id     = String(emp['Employee ID'] || '').trim();
+    const snap   = ratings[id] || {};
+    const locked   = snap['L3_Locked'] === true || snap['L3_Locked'] === 'TRUE';
+    const canEdit  = !locked || isHR;
+    const cur      = String(snap[ratingCol]    || '').trim();
+    const promoR   = String(snap['Promotion_Rec'] || '').trim();
+
+    const optCells = visCols.map(c => {
+      const needsChip = c.key === 'selfRtg' || c.key === 'mgrRtg' || c.key === 'final';
+      const val = _srColValue(c.key, emp, snap, needsChip);
+      return `<td style="font-size:11px;color:var(--muted)">${val}</td>`;
+    }).join('');
+
+    const promoCell = canEdit
+      ? `<select class="promo-sel" id="promo_${id}" onchange="onPromo('${id}',this)">
+           <option value="">—</option>
+           <option value="Yes"${promoR==='Yes'?' selected':''}>Yes</option>
+           <option value="No"${promoR==='No'?' selected':''}>No</option>
+         </select>`
+      : (promoR === 'Yes' ? '<span class="promo-yes">Yes 🔒</span>'
+       : promoR === 'No'  ? '<span class="promo-no">No 🔒</span>'
+       : '<span style="color:var(--muted2)">— 🔒</span>');
+
+    const row = document.createElement('tr');
+    row.innerHTML =
+      `<td><div class="td-name">${esc(emp['Name'] || '')}</div>` +
+        `<div class="td-sub">${esc(String(emp['Employee Email'] || ''))}</div></td>` +
+      optCells +
+      `<td>${canEdit
+        ? `<select class="rating-sel" id="sel_${id}" onchange="onRate('${id}',this)">
+             <option value="">— select —</option>
+             ${RATING_CODES.map(c => `<option value="${c}"${c===cur?' selected':''}>${c}</option>`).join('')}
+           </select>`
+        : chip(cur) + ' 🔒'}</td>` +
+      `<td>${promoCell}</td>` +
+      `<td>${canEdit ? `<input id="note_${id}" type="text" placeholder="Add note…" style="width:140px;padding:4px 7px;border:1px solid var(--border);border-radius:5px;font-size:11px;background:var(--surface);color:var(--text);outline:none" onfocus="this.style.borderColor='var(--orange)'" onblur="this.style.borderColor='var(--border)'">` : ''}</td>` +
+      `<td><button class="hist-btn" title="View history" onclick="showAuditModal('${esc(id)}','${esc(emp['Name']||'')}')">📋</button></td>`;
+    tbody.appendChild(row);
+  });
+
+  srSt('table');
+}
+
+function filterSrList(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  let list = emps || ((srRaw || {}).employees || []);
+  if (srFilters.directEmail) {
+    const ids = srSubtreeIds(srFilters.directEmail, list);
+    list = list.filter(e => ids.has(String(e['Employee ID']).trim()));
+  }
+  if (srFilters.band.length)  list = list.filter(e => srFilters.band.includes(s(e['Band'])));
+  if (srFilters.desig.length) list = list.filter(e => srFilters.desig.includes(s(e['Designation'])));
+  if (srFilters.mgr.length)   list = list.filter(e => srFilters.mgr.includes(s(e['Manager Name'])));
+  if (srSearch) {
+    const q = srSearch.toLowerCase();
+    list = list.filter(e =>
+      s(e['Name']).toLowerCase().includes(q) ||
+      s(e['Employee Email']).toLowerCase().includes(q)
+    );
+  }
+  return list;
+}
+
+function onSrSearch(val) {
+  srSearch = val.trim();
+  document.getElementById('sr-search-clr').style.display = srSearch ? '' : 'none';
+  if (srRaw) renderSrTable(srRaw);
+}
+
+function clearSrSearch() {
+  srSearch = '';
+  const inp = document.getElementById('sr-search');
+  if (inp) inp.value = '';
+  document.getElementById('sr-search-clr').style.display = 'none';
+  if (srRaw) renderSrTable(srRaw);
+}
+
+// Rebuild manager MSD based on employees matching all filters EXCEPT manager
+function rebuildManagerFilter(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  let pool = emps;
+  if (srFilters.directEmail) {
+    const ids = srSubtreeIds(srFilters.directEmail, pool);
+    pool = pool.filter(e => ids.has(String(e['Employee ID']).trim()));
+  }
+  if (srFilters.band.length)  pool = pool.filter(e => srFilters.band.includes(s(e['Band'])));
+  if (srFilters.desig.length) pool = pool.filter(e => srFilters.desig.includes(s(e['Designation'])));
+  const uniq = [...new Set(pool.map(e => s(e['Manager Name'])).filter(Boolean))].sort();
+  // Remove stale selections
+  srFilters.mgr = srFilters.mgr.filter(v => uniq.includes(v));
+  buildMsdList('mgrf', uniq);
+  updateMsdBtn('mgrf');
+}
+
+function computeRatingCountsFromList(list, data) {
+  // Always use Final_Rating so BY RATING bars match Top/Core/Low distribution
+  const rats = (data || srRaw || {}).ratings || {};
+  const counts = { OP:0, EE:0, ME:0, MSE:0, DNME:0, Unrated:0 };
+  (list || []).forEach(e => {
+    const id = String(e['Employee ID'] || '').trim();
+    const r  = String((rats[id] || {})['Final_Rating'] || '').trim().toUpperCase();
+    if (counts[r] !== undefined) counts[r]++;
+    else counts['Unrated']++;
+  });
+  return counts;
+}
+
+function _computeDistFromList(list, data) {
+  const counts   = computeRatingCountsFromList(list, data);
+  const existDist = (data || srRaw || {}).distribution || {};
+  const total    = (list || []).length;
+  const topCnt   = (counts.OP || 0) + (counts.EE || 0);
+  const coreCnt  = counts.ME || 0;
+  const lowCnt   = (counts.MSE || 0) + (counts.DNME || 0);
+  const topPct   = total > 0 ? Math.round((topCnt  / total) * 100) : 0;
+  const corePct  = total > 0 ? Math.round((coreCnt / total) * 100) : 0;
+  const lowPct   = total > 0 ? Math.round((lowCnt  / total) * 100) : 0;
+  const targets  = existDist.targets || {};
+  const stFn = (pct, tgt) => {
+    if (tgt == null) return '';
+    const d = pct - tgt;
+    return Math.abs(d) <= 3 ? 'ok' : d > 0 ? 'warn' : 'off';
+  };
+  return {
+    pct:    { Top: topPct, Core: corePct, Low: lowPct },
+    status: { Top: stFn(topPct, targets.Top), Core: stFn(corePct, targets.Core), Low: stFn(lowPct, targets.Low) },
+    targets,
+    rated:   total - (counts.Unrated || 0),
+    unrated: counts.Unrated || 0,
+    total
+  };
+}
+
+function _updateProgressFromList(list, data) {
+  const prog = document.getElementById('sr-prog');
+  const role = (data || srRaw || {}).role;
+  if (role === 'HR_BP' || role === 'HR_Admin') { prog.style.display = 'none'; return; }
+  const col  = { Manager:'L1_Rating' }[role] || 'L1_Rating';
+  const rats = (data || srRaw || {}).ratings || {};
+  const rated = (list || []).filter(e => {
+    const id = String(e['Employee ID'] || '').trim();
+    return !!String((rats[id] || {})[col] || '').trim();
+  }).length;
+  const total   = (list || []).length;
+  const pct     = total > 0 ? Math.round((rated / total) * 100) : 0;
+  const fillPct = rated > 0 ? Math.max(pct, 1) : 0;
+  prog.style.display = total > 0 ? '' : 'none';
+  document.getElementById('sr-pbar').style.width    = fillPct + '%';
+  document.getElementById('sr-pdetail').textContent = `${rated} of ${total} rated · ${pct}%`;
+}
+
+function srSubtreeIds(rootEmail, emps) {
+  const s = v => String(v == null ? '' : v).toLowerCase().trim();
+  const childMap = {};
+  emps.forEach(e => {
+    const m = s(e['Manager Email'] || '');
+    if (!childMap[m]) childMap[m] = [];
+    childMap[m].push(e);
+  });
+  const ids = new Set();
+  const q = [rootEmail.toLowerCase().trim()];
+  while (q.length) {
+    const cur = q.shift();
+    (childMap[cur] || []).forEach(e => {
+      const id = String(e['Employee ID'] || '').trim();
+      if (id) { ids.add(id); q.push(s(e['Employee Email'] || '')); }
+    });
+  }
+  return ids;
+}
+
+// ── Multiselect dropdown engine ───────────────────────────
+const _msdKeys = { band:'band', desig:'desig', mgrf:'mgr' };
+const _msdLabels = { band:'Grade', desig:'Designation', mgrf:'Manager' };
+
+function buildMsdList(key, options) {
+  const list = document.getElementById('msd-' + key + '-list');
+  if (!list) return;
+  const selKey = _msdKeys[key];
+  const cur = srFilters[selKey] || [];
+  list.innerHTML = '';
+  if (!options.length) { list.innerHTML = '<div class="msd-empty">No options</div>'; return; }
+  options.forEach(opt => {
+    const item = document.createElement('div');
+    item.className = 'msd-item';
+    item.dataset.val = opt;
+    const chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.id = 'msd_' + key + '_' + opt;
+    chk.checked = cur.includes(opt);
+    chk.addEventListener('change', () => { onMsdChange(key); });
+    const lbl = document.createElement('label');
+    lbl.htmlFor = chk.id; lbl.textContent = opt;
+    item.appendChild(chk); item.appendChild(lbl);
+    list.appendChild(item);
+  });
+}
+
+function onMsdChange(key) {
+  const selKey = _msdKeys[key];
+  const list = document.getElementById('msd-' + key + '-list');
+  const checked = [...list.querySelectorAll('input[type=checkbox]:checked')].map(c => c.closest('.msd-item').dataset.val);
+  srFilters[selKey] = checked;
+  updateMsdBtn(key);
+  applySrFilters();
+}
+
+function updateMsdBtn(key) {
+  const selKey = _msdKeys[key];
+  const btn = document.getElementById('msd-' + key + '-btn');
+  if (!btn) return;
+  const sel = srFilters[selKey] || [];
+  const lbl = _msdLabels[key];
+  if (!sel.length) {
+    btn.innerHTML = lbl + ' <span class="msd-arrow">▾</span>';
+    btn.classList.remove('active');
+  } else if (sel.length === 1) {
+    btn.innerHTML = esc(sel[0]) + ' <span class="msd-arrow">▾</span>';
+    btn.classList.add('active');
+  } else {
+    btn.innerHTML = lbl + ' <strong>' + sel.length + '</strong> <span class="msd-arrow">▾</span>';
+    btn.classList.add('active');
+  }
+}
+
+function toggleMsd(key, e) {
+  if (e) e.stopPropagation();
+  ['band','desig','mgrf'].forEach(k => {
+    if (k !== key) document.getElementById('msd-' + k + '-panel').classList.remove('open');
+  });
+  document.getElementById('msd-' + key + '-panel').classList.toggle('open');
+}
+
+function msdSearch(key, q) {
+  const list = document.getElementById('msd-' + key + '-list');
+  if (!list) return;
+  const lq = q.toLowerCase();
+  list.querySelectorAll('.msd-item').forEach(item => {
+    item.style.display = item.dataset.val.toLowerCase().includes(lq) ? '' : 'none';
+  });
+}
+
+function clearMsd(key) {
+  const list = document.getElementById('msd-' + key + '-list');
+  if (list) list.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = false; });
+  const selKey = _msdKeys[key];
+  srFilters[selKey] = [];
+}
+
+// Close all MSD panels only when clicking outside any msd-wrap
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.msd-wrap')) {
+    ['band','desig','mgrf'].forEach(k => {
+      const p = document.getElementById('msd-' + k + '-panel');
+      if (p) p.classList.remove('open');
+    });
+    ['dept','band','desig','loc'].forEach(k => {
+      const p = document.getElementById('dmsd-' + k + '-panel');
+      if (p) p.classList.remove('open');
+    });
+    ['band','desig','mgr'].forEach(k => {
+      const p = document.getElementById('amsd-' + k + '-panel');
+      if (p) p.classList.remove('open');
+    });
+  }
+});
+
+function buildSrFilterDds(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  const uniq = k => [...new Set(emps.map(e => s(e[k])).filter(Boolean))].sort();
+  buildMsdList('band',  uniq('Band'));
+  buildMsdList('desig', uniq('Designation'));
+  buildMsdList('mgrf',  uniq('Manager Name'));
+  updateMsdBtn('band'); updateMsdBtn('desig'); updateMsdBtn('mgrf');
+}
+
+function buildSrDirectDd(emps, userEmail) {
+  const s = v => String(v == null ? '' : v).toLowerCase().trim();
+  const sel = document.getElementById('sr-direct');
+  sel.innerHTML = '<option value="">👥 Full Span</option>';
+  emps.filter(e => s(e['Manager Email']) === s(userEmail))
+    .sort((a,b) => String(a['Name']||'').localeCompare(String(b['Name']||'')))
+    .forEach(e => {
+      const o = document.createElement('option');
+      o.value = s(e['Employee Email'] || '');
+      o.textContent = '👤 ' + (String(e['Name'] || '').trim() || o.value);
+      sel.appendChild(o);
+    });
+  sel.value = srFilters.directEmail || '';
+  sel.classList.toggle('active', !!srFilters.directEmail);
+}
+
+function applySrFilters() {
+  // Values read from srFilters directly (MSD functions update them on change)
+  const emps = (srRaw || {}).employees || [];
+  rebuildManagerFilter(emps);
+  if (srRaw) renderSrTable(srRaw);
+}
+
+function applySrDirect() {
+  const sel = document.getElementById('sr-direct');
+  srFilters.directEmail = sel.value;
+  sel.classList.toggle('active', !!sel.value);
+  const emps = (srRaw || {}).employees || [];
+  rebuildManagerFilter(emps);
+  if (srRaw) renderSrTable(srRaw);
+}
+
+function clearSrFilters() {
+  srFilters = { directEmail:'', band:[], desig:[], mgr:[] };
+  document.getElementById('sr-direct').value = '';
+  document.getElementById('sr-direct').classList.remove('active');
+  ['band','desig','mgrf'].forEach(k => { clearMsd(k); updateMsdBtn(k); });
+  clearSrSearch();
+  // Rebuild manager MSD with all employees
+  const emps = (srRaw || {}).employees || [];
+  const s = v => String(v == null ? '' : v).trim();
+  buildMsdList('mgrf', [...new Set(emps.map(e => s(e['Manager Name'])).filter(Boolean))].sort());
+  if (srRaw) renderSrTable(srRaw);
+}
+
+function setSrScope(scope) {
+  srScope = scope;
+  srFilters.directEmail = '';
+  srDirty.clear();
+  document.getElementById('sr-sc-d').classList.toggle('active', scope === 'direct');
+  document.getElementById('sr-sc-a').classList.toggle('active', scope === 'all');
+  document.getElementById('sr-direct').style.display = scope === 'all' ? '' : 'none';
+  srRaw = null; srLoadData();
+}
+
+// Store all panelists for search filtering
+let _allPanelists = [];
+
+function _buildEmuDropdown(panelists, selectedEmail) {
+  _allPanelists = panelists;
+  _renderEmuOptions(panelists, selectedEmail);
+}
+
+function _renderEmuOptions(panelists, selectedEmail) {
+  const sel = document.getElementById('sr-emu-sel');
+  sel.innerHTML = '<option value="">— view as myself —</option>';
+  panelists
+    .slice()
+    .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email))
+    .forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.email;
+      o.textContent = (p.name && p.name !== p.email)
+        ? p.name + '  ·  ' + p.email
+        : p.email;
+      if (p.email === selectedEmail) o.selected = true;
+      sel.appendChild(o);
+    });
+}
+
+function filterEmuOptions(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) { _renderEmuOptions(_allPanelists, srEmulateAs); return; }
+  const filtered = _allPanelists.filter(p =>
+    (p.email || '').toLowerCase().includes(q) ||
+    (p.name  || '').toLowerCase().includes(q)
+  );
+  _renderEmuOptions(filtered, srEmulateAs);
+}
+
+function applyEmulate() {
+  srEmulateAs = document.getElementById('sr-emu-sel').value;
+  document.getElementById('sr-emu-search').value = '';
+  _renderEmuOptions(_allPanelists, srEmulateAs);
+  srRaw = null; srScope = 'direct'; srFilters = { directEmail:'', band:[], desig:[], mgr:[] }; srSearch = '';
+  clearSrSearch();
+  srLoadData();
+}
+
+function clearEmulate() {
+  srEmulateAs = '';
+  document.getElementById('sr-emu-sel').value = '';
+  document.getElementById('sr-emu-search').value = '';
+  _renderEmuOptions(_allPanelists, '');
+  srRaw = null; srLoadData();
+}
+
+function onRate(id, sel) {
+  srDirty.add(id);
+  sel.classList.add('dirty');
+  updateSrBtn();
+}
+
+function onPromo(id, sel) {
+  srDirty.add(id);
+  sel.classList.add('dirty');
+  updateSrBtn();
+}
+
+function updateSrBtn() {
+  const btn = document.getElementById('sr-sub-btn');
+  const msg = document.getElementById('sr-msg');
+  btn.disabled = srDirty.size === 0;
+  btn.textContent = srDirty.size > 0 ? `Submit ${srDirty.size} rating${srDirty.size > 1 ? 's' : ''}` : 'Submit Ratings';
+  msg.textContent = srDirty.size > 0 ? `${srDirty.size} unsaved` : (srEmulateAs ? '⚡ Submitting as: ' + srEmulateAs : '');
+}
+
+function updateSrProgress(data) {
+  // Delegates to the filtered version using current filter state
+  _updateProgressFromList(filterSrList(data.employees), data);
+}
+
+const SR_STATUS_ICON = { ok:'🟢', warn:'🟡', off:'🔴' };
+
+function computeRatingCounts(data) {
+  if (!data || !data.employees) return null;
+  return computeRatingCountsFromList(filterSrList(data.employees), data);
+}
+const RATING_META = [
+  { code:'OP',   lbl:'OP',   bg:'#fff7ed', color:'#c2410c', bar:'#c2410c' },
+  { code:'EE',   lbl:'EE',   bg:'#fff7ed', color:'#fc8019', bar:'#fc8019' },
+  { code:'ME',   lbl:'ME',   bg:'#f0fdf4', color:'#15803d', bar:'#15803d' },
+  { code:'MSE',  lbl:'MSE',  bg:'#eff6ff', color:'#1d4ed8', bar:'#1d4ed8' },
+  { code:'DNME', lbl:'DNME', bg:'#fee2e2', color:'#dc2626', bar:'#dc2626' },
+];
+
+function renderSrDistribution(dist, ratingCounts) {
+  if (!dist) return;
+  const p = dist.pct    || {};
+  const s = dist.status || {};
+  const tgt = dist.targets || {};
+  ['Top','Core','Low'].forEach(tier => {
+    const pct = p[tier] || 0;
+    document.getElementById('sr-bar' + tier).style.width = Math.min(pct, 100) + '%';
+    document.getElementById('sr-pct' + tier).textContent = pct + '%';
+    document.getElementById('sr-tgt' + tier).textContent = tgt[tier] != null ? '/ ' + tgt[tier] + '%' : '';
+    document.getElementById('sr-st'  + tier).textContent = s[tier] ? (SR_STATUS_ICON[s[tier]] || '⬜') : '⬜';
+  });
+  document.getElementById('sr-cntRated').textContent   = dist.rated   != null ? dist.rated   : '—';
+  document.getElementById('sr-cntUnrated').textContent = dist.unrated != null ? dist.unrated : '—';
+  document.getElementById('sr-cntTotal').textContent   = dist.total   != null ? dist.total   : '—';
+  const notes = [];
+  if (s.Top  === 'off') notes.push('Top off-target');
+  if (s.Core === 'off') notes.push('Core off-target');
+  if (s.Low  === 'off') notes.push('Low off-target');
+  document.getElementById('sr-dist-note').textContent = notes.join(' · ');
+
+  // Per-rating breakdown
+  const breakdown = document.getElementById('sr-rating-breakdown');
+  if (!ratingCounts) { breakdown.style.display = 'none'; return; }
+  const total = dist.total || 1;
+  const unratedCnt = ratingCounts['Unrated'] || 0;
+  breakdown.style.display = '';
+  breakdown.innerHTML = '<div class="sdb-title" style="margin-bottom:8px">By Rating</div>';
+  RATING_META.forEach(m => {
+    const cnt = ratingCounts[m.code] || 0;
+    const pct = Math.round((cnt / total) * 100);
+    const row = document.createElement('div');
+    row.className = 'sdb-rating-row';
+    row.innerHTML =
+      `<span class="sdb-r-chip" style="background:${m.bg};color:${m.color}">${m.lbl}</span>` +
+      `<div class="sdb-r-bar-wrap"><div class="sdb-r-bar" style="width:${pct}%;background:${m.bar}"></div></div>` +
+      `<span class="sdb-r-cnt">${cnt} <span class="sdb-r-pct">${pct}%</span></span>`;
+    breakdown.appendChild(row);
+  });
+  // Unrated row
+  if (unratedCnt > 0) {
+    const pct = Math.round((unratedCnt / total) * 100);
+    const row = document.createElement('div');
+    row.className = 'sdb-rating-row';
+    row.innerHTML =
+      `<span class="sdb-r-chip" style="background:#fef3c7;color:#d97706">—</span>` +
+      `<div class="sdb-r-bar-wrap"><div class="sdb-r-bar" style="width:${pct}%;background:#d97706"></div></div>` +
+      `<span class="sdb-r-cnt">${unratedCnt} <span class="sdb-r-pct">${pct}%</span></span>`;
+    breakdown.appendChild(row);
+  }
+}
+
+function doSubmit() {
+  if (srDirty.size === 0) return;
+  const btn = document.getElementById('sr-sub-btn');
+  btn.disabled = true;
+  const subs = [];
+  srDirty.forEach(id => {
+    const rSel  = document.getElementById('sel_'   + id);
+    const pSel  = document.getElementById('promo_' + id);
+    const nInp  = document.getElementById('note_'  + id);
+    const sub   = { empId: id };
+    if (rSel && rSel.value)  sub.rating    = rSel.value;
+    if (pSel && pSel.value)  sub.promotion = pSel.value;
+    if (nInp && nInp.value)  sub.notes     = nInp.value.trim();
+    if (sub.rating || sub.promotion) subs.push(sub);
+  });
+  google.script.run
+    .withSuccessHandler(r => {
+      btn.disabled = false;
+      if (!r.success) { showToast('❌ ' + r.error); return; }
+      const who = srEmulateAs ? ' (as ' + srEmulateAs + ')' : '';
+      const skipped = r.skipped || [];
+      const errors  = r.errors  || [];
+      if (r.saved.length > 0) {
+        showToast('✅ ' + r.saved.length + ' rating' + (r.saved.length !== 1 ? 's' : '') + ' saved' + who);
+      }
+      if (skipped.length > 0) {
+        // Show each skip reason — hierarchy blocks land here
+        skipped.forEach(msg => showToast('⚠️ ' + msg, 6000));
+      }
+      if (errors.length > 0) {
+        errors.forEach(msg => showToast('❌ ' + msg, 5000));
+      }
+      if (r.saved.length === 0 && skipped.length === 0 && errors.length === 0) {
+        showToast('Nothing to save.');
+      }
+      // Optimistic in-memory update — no server reload needed
+      const role2 = (srRaw || {}).role || '';
+      const rCol2 = { Manager:'L1_Rating', HR_BP:'HR_BP_Rating', HR_Admin:'HR_BP_Rating' }[role2] || 'L1_Rating';
+      r.saved.forEach(empId => {
+        const sub = subs.find(s => s.empId === empId);
+        if (!sub || !srRaw) return;
+        if (!srRaw.ratings) srRaw.ratings = {};
+        const snap = srRaw.ratings[empId] || {};
+        if (sub.rating)    { snap[rCol2] = sub.rating; snap['Final_Rating'] = sub.rating; }
+        if (sub.promotion) { snap['Promotion_Rec'] = sub.promotion; }
+        srRaw.ratings[empId] = snap;
+      });
+      srDirty.clear();
+      updateSrBtn();
+      if (srRaw && srRaw.employees) {
+        renderSrTable(srRaw);
+        const filtered2 = filterSrList(srRaw.employees);
+        _updateProgressFromList(filtered2, srRaw);
+        renderSrDistribution(_computeDistFromList(filtered2, srRaw), computeRatingCountsFromList(filtered2, srRaw));
+      }
+    })
+    .withFailureHandler(e => { btn.disabled = false; showToast('❌ ' + e.message); })
+    .submitRatings(subs, srEmulateAs || '');
+}
+
+function srSt(s) {
+  document.getElementById('sr-loading').style.display = s === 'loading' ? 'flex' : 'none';
+  document.getElementById('sr-empty').style.display   = s === 'empty'   ? 'flex' : 'none';
+  document.getElementById('sr-tbl').style.display     = s === 'table'   ? ''     : 'none';
+  if (s !== 'loading') document.getElementById('sr-toolbar').style.display = '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LIVE DISTRIBUTION
+// ═══════════════════════════════════════════════════════════════
+
+function distRefresh() {
+  distRaw = null;
+  distFilters = { dept:[], band:[], desig:[], loc:[] };
+  const btn = document.getElementById('dist-refresh-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Refreshing…'; }
+  distLoad();
+}
+
+function srRefresh() {
+  srRaw = null;
+  const btn = document.getElementById('sr-refresh-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Refreshing…'; }
+  srLoadData();
+}
+
+function distLoad() {
+  distSt('loading');
+  google.script.run
+    .withSuccessHandler(onDistData)
+    .withFailureHandler(e => showToast('❌ ' + e.message))
+    .getScopedDistributionData({}, 'all');
+}
+
+function onDistData(data) {
+  distRaw     = data;
+  distPending = {};
+  hide('qr-bar');
+
+  hide('dist-summary');
+
+  // Populate filter dropdowns
+  const emps = data.employeeList || [];
+  buildDMsdLists(emps);
+
+  // Pills
+  buildDistPills();
+  show('dist-filters');
+
+  // Table
+  renderDistTable(emps);
+
+  // Re-enable refresh button
+  const btn = document.getElementById('dist-refresh-btn');
+  if (btn) { btn.disabled = false; btn.textContent = '🔄 Refresh'; }
+}
+
+function buildDistSummary(dist) {
+  const tiers = document.getElementById('dist-tiers');
+  tiers.innerHTML = '';
+  const total = dist.total || 0;
+  const defs = [
+    { key:'OP',      lbl:'Outstanding', cls:'c-OP' },
+    { key:'EE',      lbl:'Exceptional', cls:'c-EE' },
+    { key:'ME',      lbl:'Meets Exp.',  cls:'c-ME' },
+    { key:'MSE',     lbl:'Met Some',    cls:'c-MSE' },
+    { key:'DNME',    lbl:'Did Not Meet',cls:'c-DNME' },
+    { key:'Unrated', lbl:'Unrated',     cls:'c-UN' },
+  ];
+  defs.forEach(d => {
+    const cnt = (dist.counts || {})[d.key] || 0;
+    const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+    const el = document.createElement('div');
+    el.className = 'dt-cell';
+    el.innerHTML = `
+      <div class="dt-lbl">${d.lbl}</div>
+      <div class="dt-pct">${pct}<small style="font-size:13px">%</small></div>
+      <div class="dt-cnt" onclick="filterDistByKey('${d.key}')">${cnt} people</div>
+      <div class="dt-bar ${d.cls}" style="width:${Math.min(pct,100)}%"></div>`;
+    tiers.appendChild(el);
+  });
+}
+
+const DIST_PILLS = [
+  { id:'all',    lbl:'All' },
+  { id:'OP',     lbl:'▲ OP' },
+  { id:'EE',     lbl:'EE' },
+  { id:'ME',     lbl:'ME' },
+  { id:'MSE',    lbl:'MSE' },
+  { id:'DNME',   lbl:'▼ DNME' },
+  { id:'unrated',lbl:'Unrated' },
+];
+
+function buildDistPills() {
+  const grp = document.getElementById('dist-pills');
+  grp.innerHTML = '';
+  DIST_PILLS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (p.id === distPill ? ' active' : '');
+    btn.id = 'pill-' + p.id;
+    btn.textContent = p.lbl;
+    btn.onclick = () => { distPill = p.id; updateDistPills(); renderDistFiltered(); };
+    grp.appendChild(btn);
+  });
+}
+
+function updateDistPills() {
+  DIST_PILLS.forEach(p => document.getElementById('pill-'+p.id)?.classList.toggle('active', p.id === distPill));
+}
+
+function filterDistByKey(key) {
+  distPill = (key === 'Unrated') ? 'unrated' : key;
+  updateDistPills(); renderDistFiltered();
+}
+
+function applyDistFilters() {
+  renderDistFiltered();
+}
+
+function renderDistFiltered() {
+  if (!distRaw) return;
+  const emps = distRaw.employeeList || [];
+  const s = v => String(v == null ? '' : v).trim();
+
+  let list = emps;
+  if (distFilters.dept.length)  list = list.filter(e => distFilters.dept.includes(s(e.dept)));
+  if (distFilters.band.length)  list = list.filter(e => distFilters.band.includes(s(e.band)));
+  if (distFilters.desig.length) list = list.filter(e => distFilters.desig.includes(s(e.designation)));
+  if (distFilters.loc.length)   list = list.filter(e => distFilters.loc.includes(s(e.location)));
+  if (distPill !== 'all') {
+    list = distPill === 'unrated'
+      ? list.filter(e => !e.finalRating)
+      : list.filter(e => s(e.finalRating).toUpperCase() === distPill);
+  }
+  renderDistTable(list);
+}
+
+function renderDistTable(emps) {
+  if (!distRaw) return;
+  const isHR = distRaw.isHR || false;
+
+  // Header
+  const thead = document.getElementById('dist-thead');
+  thead.innerHTML = '';
+  const cols = ['Name','Email','Dept','Designation','Grade','Location','Self Rtg','Mgr Rtg','L1','Final','Promo','Status'];
+  if (isHR) cols.push('Quick Rate');
+  cols.forEach(c => { const th = document.createElement('th'); th.textContent = c; thead.appendChild(th); });
+
+  const tbody = document.getElementById('dist-tbody');
+  tbody.innerHTML = '';
+
+  if (emps.length === 0) { distSt('empty'); return; }
+  distSt('table');
+
+  const cnt = document.getElementById('dist-cnt');
+  if (cnt) cnt.textContent = emps.length + ' employee' + (emps.length !== 1 ? 's' : '');
+
+  emps.forEach(emp => {
+    const locked = emp.locked;
+    const qr = isHR
+      ? `<td><select class="quick-sel" onchange="onQuickRate('${emp.id}',this)" ${locked?'disabled title="Locked"':''}>
+           <option value="">— select —</option>
+           ${RATING_CODES.map(c => `<option value="${c}"${(distPending[emp.id]||emp.finalRating)===c?' selected':''}>${c}</option>`).join('')}
+         </select></td>`
+      : '';
+    const st = locked
+      ? '<span class="sp sp-locked">🔒 Locked</span>'
+      : emp.finalRating
+        ? '<span class="sp sp-rated">✅ Rated</span>'
+        : '<span class="sp sp-pending">⏳ Pending</span>';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td><div class="td-name">${esc(emp.name)}</div>${emp.managerName?`<div class="td-sub">${esc(emp.managerName)}</div>`:''}</td>` +
+      `<td style="font-size:10.5px;color:var(--muted2)">${esc(emp.empEmail || '')}</td>` +
+      `<td style="font-size:11px;color:var(--muted)">${esc(emp.dept)}</td>` +
+      `<td style="font-size:11px;color:var(--muted)">${esc(emp.designation)}</td>` +
+      `<td style="font-size:11px">${esc(emp.band)}</td>` +
+      `<td style="font-size:11px;color:var(--muted)">${esc(emp.location||'')}</td>` +
+      `<td>${chip(emp.selfRating)}</td>` +
+      `<td>${chip(emp.managerRating)}</td>` +
+      `<td>${chip(emp.l1Rating)}</td>` +
+      `<td>${chip(emp.finalRating)}</td>` +
+      `<td><span class="${emp.promotionRec==='Yes'?'promo-yes':emp.promotionRec==='No'?'promo-no':''}" style="font-size:11px">${esc(emp.promotionRec||'—')}</span></td>` +
+      `<td>${st}</td>` +
+      qr;
+    tbody.appendChild(tr);
+  });
+}
+
+function onQuickRate(id, sel) {
+  if (sel.value) distPending[id] = sel.value;
+  else delete distPending[id];
+  const cnt = Object.keys(distPending).length;
+  const bar = document.getElementById('qr-bar');
+  const btn = document.getElementById('qr-btn');
+  bar.style.display = cnt > 0 ? 'flex' : 'none';
+  btn.textContent   = `💾 Save ${cnt} change${cnt !== 1 ? 's' : ''}`;
+}
+
+function distSave() {
+  const entries = Object.entries(distPending);
+  if (!entries.length) return;
+  const btn   = document.getElementById('qr-btn');
+  const notes = (document.getElementById('qr-notes').value || '').trim();
+  btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(r => {
+      btn.disabled = false;
+      if (!r.success) { showToast('❌ ' + (r.error || 'Save failed')); return; }
+      distPending = {};
+      document.getElementById('qr-notes').value = '';
+      hide('qr-bar');
+      showToast('✅ ' + r.saved.length + ' rating' + (r.saved.length !== 1 ? 's' : '') + ' saved');
+      distRaw = null; distLoad();
+    })
+    .withFailureHandler(e => { btn.disabled = false; showToast('❌ ' + e.message); })
+    .submitRatings(entries.map(([empId, rating]) => ({ empId, rating, notes: notes || 'Via Live Distribution' })));
+}
+
+function distSt(s) {
+  document.getElementById('dist-loading').style.display = s === 'loading' ? 'flex' : 'none';
+  document.getElementById('dist-empty').style.display   = s === 'empty'   ? 'flex' : 'none';
+  document.getElementById('dist-tbl').style.display     = s === 'table'   ? ''     : 'none';
+}
+
+// ─── Shared utils ─────────────────────────────────────────────
+function chip(r) {
+  const v = String(r || '').trim().toUpperCase();
+  if (!v || !['OP','EE','ME','MSE','DNME'].includes(v)) return '<span class="chip chip-none">—</span>';
+  return `<span class="chip chip-${v}">${v}</span>`;
+}
+
+function fillSel(id, vals, placeholder) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = `<option value="">${placeholder}</option>`;
+  vals.forEach(v => { const o = document.createElement('option'); o.value = o.textContent = v; sel.appendChild(o); });
+}
+
+function show(id) { const el = document.getElementById(id); if (el) el.style.display = ''; }
+function hide(id) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── Audit history modal ──────────────────────────────────────
+function showAuditModal(empId, empName) {
+  document.getElementById('audit-emp-name').textContent = empName || empId;
+  document.getElementById('audit-body').innerHTML =
+    '<div class="audit-spinner"><div class="spinner"></div> Loading…</div>';
+  document.getElementById('audit-overlay').classList.add('open');
+
+  google.script.run
+    .withSuccessHandler(result => renderAuditEntries(result))
+    .withFailureHandler(e => {
+      document.getElementById('audit-body').innerHTML =
+        `<div class="audit-empty">❌ ${esc(e.message || 'Failed to load history')}</div>`;
+    })
+    .getEmpAuditLog(empId);
+}
+
+function closeAuditModal(e) {
+  if (e && e.target !== document.getElementById('audit-overlay')) return;
+  document.getElementById('audit-overlay').classList.remove('open');
+}
+
+function renderAuditEntries(result) {
+  const body = document.getElementById('audit-body');
+  if (result.error) { body.innerHTML = `<div class="audit-empty">❌ ${esc(result.error)}</div>`; return; }
+  const entries = result.entries || [];
+  if (entries.length === 0) { body.innerHTML = '<div class="audit-empty">No changes recorded yet.</div>'; return; }
+
+  const LEVEL_LBL = { L1:'Manager', HR_BP:'HR Override', PROMOTION:'Promotion', CYCLE:'Cycle', PHASE_CHANGE:'Phase' };
+
+  body.innerHTML = entries.map(e => {
+    const level = LEVEL_LBL[e.level] || e.level;
+    const isPromo = e.level === 'PROMOTION';
+    const arrow = e.oldVal
+      ? `<span style="color:var(--muted)">${esc(e.oldVal)}</span> → <strong>${esc(e.newVal)}</strong>`
+      : `<strong>${esc(e.newVal)}</strong>`;
+    const action = isPromo
+      ? `Promotion: ${arrow}`
+      : `Rating: ${arrow} <span style="font-size:10px;color:var(--muted);font-weight:400">(${esc(level)})</span>`;
+    const notes = e.notes ? `<div class="audit-notes">Note: ${esc(e.notes)}</div>` : '';
+    return `<div class="audit-entry">
+      <div class="audit-action">${action}</div>
+      <div class="audit-ts">${esc(e.timestamp.slice(0,19).replace('T',' '))}</div>
+      <div class="audit-by">by ${esc(e.editor)} · ${esc(e.editorRole)}</div>
+      ${notes}
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ANALYTICS TAB
+// ═══════════════════════════════════════════════════════════════
+
+function analyticsRefresh() {
+  distRaw = null;
+  anFilters = { band:[], desig:[], mgr:[] };
+  anViewAs  = '';
+  anScope   = 'direct';
+  const mgrSel = document.getElementById('an-mgr-sel');
+  if (mgrSel) mgrSel.value = '';
+  const btn = document.getElementById('an-refresh-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Refreshing…'; }
+  analyticsLoad();
+}
+
+function analyticsLoad() {
+  if (distRaw && (distRaw.employeeList || []).length > 0) { _renderAnalytics(distRaw); return; }
+  document.getElementById('an-loading').style.display = 'flex';
+  document.getElementById('an-content').style.display = 'none';
+  google.script.run
+    .withSuccessHandler(d => {
+      distRaw = d; distPending = {};
+      _renderAnalytics(d);
+    })
+    .withFailureHandler(e => showToast('❌ ' + e.message))
+    .getScopedDistributionData({}, 'all');
+}
+
+function _renderAnalytics(data) {
+  document.getElementById('an-loading').style.display = 'none';
+  const c = document.getElementById('an-content');
+  c.style.display = 'flex';
+  const btn = document.getElementById('an-refresh-btn');
+  if (btn) { btn.disabled = false; btn.textContent = '🔄 Refresh'; }
+  const emps = data.employeeList || [];
+
+  // Build analytics MSD filter lists
+  buildAMsdLists(emps);
+
+  // Populate view-as manager dropdown (HR only)
+  const mgrSel = document.getElementById('an-mgr-sel');
+  const viewasWrap = document.getElementById('an-viewas-wrap');
+  const s = v => String(v == null ? '' : v).trim();
+  if (mgrSel && data.isHR) {
+    if (viewasWrap) viewasWrap.style.display = 'flex';
+    const curVal = mgrSel.value;
+    mgrSel.innerHTML = '<option value="">— All employees —</option>';
+    const mgrMap = new Map();
+    emps.forEach(e => {
+      const me = s(e.managerEmail); const mn = s(e.managerName);
+      if (me && mn && !mgrMap.has(me)) mgrMap.set(me, mn);
+    });
+    [...mgrMap.entries()].sort((a,b) => a[1].localeCompare(b[1])).forEach(([email, name]) => {
+      const o = document.createElement('option');
+      o.value = email; o.textContent = name;
+      mgrSel.appendChild(o);
+    });
+    mgrSel.value = curVal;
+    anViewAs = mgrSel.value;
+    // Show scope toggle only if a manager is already selected
+    _showAnScopeToggle(!!anViewAs);
+  } else if (viewasWrap) {
+    viewasWrap.style.display = 'none';
+    // Non-HR: show scope toggle if they have direct reports
+    const hasDirects = emps.some(e => e.isDirect);
+    _showAnScopeToggle(hasDirects);
+  }
+
+  applyAnFilters();
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+
+const AN_COLORS = { OP:'#c2410c', EE:'#fc8019', ME:'#15803d', MSE:'#1d4ed8', DNME:'#dc2626', Unrated:'#d1d5db' };
+const AN_ORDER  = ['OP','EE','ME','MSE','DNME'];
+
+function _anCounts(emps, ratingKey) {
+  const c = { OP:0, EE:0, ME:0, MSE:0, DNME:0, Unrated:0, total: emps.length };
+  emps.forEach(e => {
+    const r = String(e[ratingKey] || '').trim().toUpperCase();
+    if (AN_ORDER.includes(r)) c[r]++; else c.Unrated++;
+  });
+  return c;
+}
+
+function _stackedBar(c, height) {
+  const total = c.total || 1;
+  const h = height || 14;
+  const segs = AN_ORDER.map(k => {
+    const pct = Math.round((c[k]||0)/total*100);
+    return pct > 0
+      ? `<div style="width:${pct}%;background:${AN_COLORS[k]};height:100%;min-width:2px" title="${k}: ${c[k]||0} (${pct}%)"></div>`
+      : '';
+  }).join('');
+  const unPct = Math.round((c.Unrated||0)/total*100);
+  const unSeg = unPct > 0
+    ? `<div style="width:${unPct}%;background:${AN_COLORS.Unrated};height:100%;min-width:2px" title="Unrated: ${c.Unrated} (${unPct}%)"></div>`
+    : '';
+  return `<div style="display:flex;height:${h}px;border-radius:3px;overflow:hidden;background:#e5e7eb;gap:1px">${segs}${unSeg}</div>`;
+}
+
+function _pct(n, d) { return d > 0 ? Math.round(n/d*100) : 0; }
+
+// ── Summary cards ─────────────────────────────────────────────
+
+function _anSummary(emps, data) {
+  const total  = emps.length;
+  const rated  = emps.filter(e => AN_ORDER.includes(String(e.finalRating||'').trim().toUpperCase())).length;
+  const top    = emps.filter(e => ['OP','EE'].includes(String(e.finalRating||'').trim().toUpperCase())).length;
+  const promoY = emps.filter(e => String(e.promotionRec||'').trim() === 'Yes').length;
+  const mgrs   = new Set(emps.map(e => e.managerName).filter(Boolean)).size;
+  const depts  = new Set(emps.map(e => e.dept).filter(Boolean)).size;
+
+  const cards = [
+    { val: total,                      lbl: 'Total Employees',    sub: data.scopeLabel || 'In scope' },
+    { val: _pct(rated, total) + '%',   lbl: 'Rated',              sub: rated + ' of ' + total + ' employees' },
+    { val: _pct(top, total) + '%',     lbl: 'Top Tier (OP + EE)', sub: top + ' employees' },
+    { val: promoY,                     lbl: 'Promo Recs (Yes)',    sub: _pct(promoY, total) + '% of total' },
+    { val: mgrs,                       lbl: 'Managers',            sub: 'in scope' },
+    { val: depts,                      lbl: 'Departments',         sub: 'represented' },
+  ];
+
+  document.getElementById('an-summary').innerHTML = cards.map(c =>
+    `<div class="an-stat">
+      <div class="an-stat-val">${esc(String(c.val))}</div>
+      <div class="an-stat-lbl">${esc(c.lbl)}</div>
+      <div class="an-stat-sub">${esc(c.sub)}</div>
+    </div>`
+  ).join('');
+}
+
+// ── Overall distribution ──────────────────────────────────────
+
+function _anOverall(emps) {
+  const c = _anCounts(emps, 'finalRating');
+  const total = c.total || 1;
+
+  const bigBar = AN_ORDER.map(k => {
+    const pct = _pct(c[k], total); const n = c[k]||0;
+    if (pct === 0) return '';
+    const label = pct > 8 ? `${n} (${pct}%)` : pct > 3 ? `${pct}%` : '';
+    return `<div style="width:${pct}%;background:${AN_COLORS[k]};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;min-width:2px;overflow:hidden" title="${k}: ${n} (${pct}%)">${label}</div>`;
+  });
+  const unPct = _pct(c.Unrated, total); const unN = c.Unrated||0;
+  if (unPct > 0) {
+    const unLabel = unPct > 8 ? `${unN} (${unPct}%)` : unPct > 3 ? `${unPct}%` : '';
+    bigBar.push(`<div style="width:${unPct}%;background:#d1d5db;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#6b7280" title="Unrated: ${unN} (${unPct}%)">${unLabel}</div>`);
+  }
+
+  const legend = [...AN_ORDER.map(k => ({k, col: AN_COLORS[k]})), {k:'Unrated', col:'#d1d5db'}].map(({k, col}) => {
+    const n = c[k]||0; const p = _pct(n, total);
+    return `<div class="an-legend-item">
+      <div class="an-legend-dot" style="background:${col}"></div>
+      <strong>${k}</strong>
+      <span style="color:var(--text);font-weight:700">${n}</span>
+      <span style="color:var(--muted2)">${p}%</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('an-overall').innerHTML =
+    `<div style="display:flex;height:36px;border-radius:6px;overflow:hidden;gap:1px;margin-bottom:14px">${bigBar.join('')}</div>
+     <div class="an-legend">${legend}</div>`;
+}
+
+// ── Promotion summary ─────────────────────────────────────────
+
+function _anPromo(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  const total  = emps.length;
+  const promoY = emps.filter(e => s(e.promotionRec) === 'Yes').length;
+  const promoN = emps.filter(e => s(e.promotionRec) === 'No').length;
+  const promoU = total - promoY - promoN;
+
+  document.getElementById('an-promo').innerHTML =
+    `<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+      <div class="an-promo-card" style="background:#d1fae5">
+        <div style="font-size:24px;font-weight:800;color:#15803d">${promoY}</div>
+        <div style="font-size:10px;font-weight:600;color:#15803d;margin-top:2px">Yes</div>
+        <div style="font-size:10px;color:var(--muted2)">${_pct(promoY,total)}% of total</div>
+      </div>
+      <div class="an-promo-card" style="background:#fee2e2">
+        <div style="font-size:24px;font-weight:800;color:#dc2626">${promoN}</div>
+        <div style="font-size:10px;font-weight:600;color:#dc2626;margin-top:2px">No</div>
+        <div style="font-size:10px;color:var(--muted2)">${_pct(promoN,total)}% of total</div>
+      </div>
+      <div class="an-promo-card" style="background:#f3f4f6">
+        <div style="font-size:24px;font-weight:800;color:var(--muted)">${promoU}</div>
+        <div style="font-size:10px;font-weight:600;color:var(--muted);margin-top:2px">Pending</div>
+        <div style="font-size:10px;color:var(--muted2)">${_pct(promoU,total)}% of total</div>
+      </div>
+    </div>
+    <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px">
+      ${promoY > 0 ? `<div style="width:${_pct(promoY,total)}%;background:#15803d;border-radius:6px 0 0 6px"></div>` : ''}
+      ${promoN > 0 ? `<div style="width:${_pct(promoN,total)}%;background:#dc2626"></div>` : ''}
+      ${promoU > 0 ? `<div style="flex:1;background:#e5e7eb;border-radius:0 6px 6px 0"></div>` : ''}
+    </div>`;
+}
+
+// ── Grade-wise breakdown ──────────────────────────────────────
+
+function _anBreakdownTable(emps, groupKey, containerId) {
+  const s = v => String(v == null ? '' : v).trim();
+  const groups = {};
+  emps.forEach(e => {
+    const g = s(e[groupKey]) || '—';
+    if (!groups[g]) groups[g] = { total:0, OP:0, EE:0, ME:0, MSE:0, DNME:0, Unrated:0, promoY:0 };
+    groups[g].total++;
+    const r = s(e.finalRating).toUpperCase();
+    if (AN_ORDER.includes(r)) groups[g][r]++; else groups[g].Unrated++;
+    if (s(e.promotionRec) === 'Yes') groups[g].promoY++;
+  });
+
+  const rows = Object.entries(groups)
+    .sort((a,b) => b[1].total - a[1].total)
+    .map(([g, d]) => {
+      const ratedPct = _pct(d.total - d.Unrated, d.total);
+      return `<tr>
+        <td><strong>${esc(g)}</strong></td>
+        <td style="font-weight:600">${d.total}</td>
+        <td style="min-width:130px">${_stackedBar(d)}</td>
+        ${AN_ORDER.map(k => {
+          const n = d[k]||0; const p = _pct(n, d.total);
+          return `<td style="text-align:center;color:${AN_COLORS[k]};font-weight:700">${n > 0 ? `${n}<span style="font-weight:400;font-size:10px;color:${AN_COLORS[k]};opacity:.7"> (${p}%)</span>` : ''}</td>`;
+        }).join('')}
+        <td style="text-align:center;color:var(--muted2)">${d.Unrated > 0 ? `${d.Unrated}<span style="font-size:10px;opacity:.7"> (${_pct(d.Unrated,d.total)}%)</span>` : ''}</td>
+        <td style="text-align:center">${d.promoY > 0 ? `<span class="promo-yes">${d.promoY}</span>` : ''}</td>
+      </tr>`;
+    }).join('');
+
+  document.getElementById(containerId).innerHTML =
+    `<table class="an-table">
+      <thead><tr>
+        <th>Group</th><th>Count</th><th>Distribution</th>
+        ${AN_ORDER.map(k=>`<th style="text-align:center">${k}</th>`).join('')}
+        <th style="text-align:center">—</th>
+        <th style="text-align:center">Promo</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function _anGrade(emps) { _anBreakdownTable(emps, 'band', 'an-grade'); }
+function _anDept(emps)  { _anBreakdownTable(emps, 'dept', 'an-dept'); }
+
+// ── Manager-wise distribution (nested) ───────────────────────
+
+function _anManagers(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  const mgrs = {};
+  emps.forEach(e => {
+    const mn = s(e.managerName) || '—';
+    if (!mgrs[mn]) mgrs[mn] = { directs:[], OP:0, EE:0, ME:0, MSE:0, DNME:0, Unrated:0, promoY:0 };
+    mgrs[mn].directs.push(e);
+    const r = s(e.finalRating).toUpperCase();
+    if (AN_ORDER.includes(r)) mgrs[mn][r]++; else mgrs[mn].Unrated++;
+    if (s(e.promotionRec) === 'Yes') mgrs[mn].promoY++;
+  });
+
+  const TIER_ORD = { OP:0, EE:1, ME:2, MSE:3, DNME:4, '':5 };
+
+  let rows = '';
+  Object.entries(mgrs)
+    .sort((a,b) => b[1].directs.length - a[1].directs.length)
+    .forEach(([mn, d], i) => {
+      d.total = d.directs.length;
+      const rid = 'am' + i;
+      const ratedCount = d.total - d.Unrated;
+      rows += `<tr class="an-mgr-row" onclick="anToggle('${rid}')">
+        <td style="width:18px;font-size:10px;color:var(--muted2)" id="${rid}-ic">▶</td>
+        <td><strong>${esc(mn)}</strong></td>
+        <td style="font-size:11px;color:var(--muted)">${d.total} reports · ${ratedCount} rated</td>
+        <td style="min-width:140px">${_stackedBar(d)}</td>
+        ${AN_ORDER.map(k => { const n = d[k]||0; const p = _pct(n, d.total); return `<td style="text-align:center;color:${AN_COLORS[k]};font-weight:700">${n > 0 ? `${n}<span style="font-weight:400;font-size:10px;opacity:.7"> (${p}%)</span>` : ''}</td>`; }).join('')}
+        <td style="text-align:center">${d.promoY > 0 ? `<span class="promo-yes">${d.promoY}</span>` : ''}</td>
+      </tr>`;
+
+      // Direct report rows
+      d.directs
+        .slice()
+        .sort((a,b) => (TIER_ORD[s(a.finalRating).toUpperCase()]??5) - (TIER_ORD[s(b.finalRating).toUpperCase()]??5))
+        .forEach(e => {
+          const fr = s(e.finalRating).toUpperCase();
+          const sr = s(e.selfRating).toUpperCase();
+          const mr = s(e.managerRating).toUpperCase();
+          rows += `<tr class="an-dir-row" data-rid="${rid}" style="display:none">
+            <td></td>
+            <td style="padding-left:22px">
+              <div style="font-size:12px;font-weight:500">${esc(e.name)}</div>
+              <div style="font-size:10px;color:var(--muted)">${esc(e.designation||'')} · ${esc(e.band||'')}</div>
+            </td>
+            <td style="font-size:11px;color:var(--muted)">${esc(e.dept||'')}</td>
+            <td style="font-size:11px">
+              ${sr ? `Self ${chip(sr)}` : ''}
+              ${mr ? `→ Mgr ${chip(mr)}` : ''}
+            </td>
+            ${AN_ORDER.map(k => `<td style="text-align:center">${k === fr ? chip(fr) : ''}</td>`).join('')}
+            <td style="text-align:center">${s(e.promotionRec) === 'Yes' ? '<span class="promo-yes">Yes</span>' : (s(e.promotionRec) === 'No' ? '<span class="promo-no">No</span>' : '')}</td>
+          </tr>`;
+        });
+    });
+
+  document.getElementById('an-managers').innerHTML =
+    `<table class="an-table">
+      <thead><tr>
+        <th></th><th>Manager</th><th>Team</th><th style="min-width:140px">Distribution</th>
+        ${AN_ORDER.map(k=>`<th style="text-align:center">${k}</th>`).join('')}
+        <th style="text-align:center">Promo</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function anToggle(rid) {
+  const rows = document.querySelectorAll(`[data-rid="${rid}"]`);
+  const icon = document.getElementById(rid + '-ic');
+  const open = icon.textContent === '▼';
+  rows.forEach(r => r.style.display = open ? 'none' : '');
+  icon.textContent = open ? '▶' : '▼';
+}
+
+// ── Self vs Manager alignment gaps ───────────────────────────
+
+function _anAlignment(emps) {
+  const s = v => String(v == null ? '' : v).trim().toUpperCase();
+  const TIER = { OP:0, EE:1, ME:2, MSE:3, DNME:4 };
+
+  const mismatches = emps
+    .filter(e => s(e.selfRating) && s(e.managerRating) && s(e.selfRating) !== s(e.managerRating))
+    .map(e => {
+      const sr = s(e.selfRating), mr = s(e.managerRating);
+      const gap = (TIER[sr] ?? 5) - (TIER[mr] ?? 5);
+      return { e, sr, mr, gap };
+    })
+    .sort((a,b) => Math.abs(b.gap) - Math.abs(a.gap));
+
+  if (mismatches.length === 0) {
+    document.getElementById('an-align').innerHTML =
+      '<div style="padding:28px;text-align:center;color:var(--muted2);font-size:12px">No self vs manager rating gaps — or self/manager ratings not yet imported.</div>';
+    return;
+  }
+
+  const rows = mismatches.map(({ e, sr, mr, gap }) => {
+    const dir = gap > 0
+      ? `<span class="an-gap-up">↑ Over-rated self</span>`
+      : `<span class="an-gap-down">↓ Under-rated self</span>`;
+    const fr = s(e.finalRating);
+    return `<tr>
+      <td>
+        <div style="font-size:12px;font-weight:600">${esc(e.name)}</div>
+        <div style="font-size:10px;color:var(--muted)">${esc(e.designation||'')} · ${esc(e.dept||'')}</div>
+      </td>
+      <td style="font-size:11px">${esc(e.band||'')}</td>
+      <td style="font-size:11px">${esc(e.managerName||'')}</td>
+      <td>${chip(sr)}</td>
+      <td>${chip(mr)}</td>
+      <td>${fr ? chip(fr) : '<span style="color:var(--muted2);font-size:10px">—</span>'}</td>
+      <td>${dir}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('an-align').innerHTML =
+    `<div style="font-size:11px;color:var(--muted);margin-bottom:12px">${mismatches.length} employee${mismatches.length!==1?'s':''} with self ≠ manager rating</div>
+    <table class="an-table">
+      <thead><tr>
+        <th>Employee</th><th>Grade</th><th>Manager</th>
+        <th>Self Rating</th><th>Manager Rating</th><th>Final Rating</th><th>Direction</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ── Dist MSD engine (prefix: dmsd-) ──────────────────────────
+const _dMsdKeys   = { dept:'dept', band:'band', desig:'desig', loc:'loc' };
+const _dMsdLabels = { dept:'Department', band:'Grade', desig:'Designation', loc:'Location' };
+
+function buildDMsdLists(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  const uniq = k => [...new Set(emps.map(e => s(e[k])).filter(Boolean))].sort();
+  buildDMsdList('dept',  uniq('dept'));
+  buildDMsdList('band',  uniq('band'));
+  buildDMsdList('desig', uniq('designation'));
+  buildDMsdList('loc',   uniq('location'));
+  updateDMsdBtn('dept'); updateDMsdBtn('band'); updateDMsdBtn('desig'); updateDMsdBtn('loc');
+}
+
+function buildDMsdList(key, options) {
+  const list = document.getElementById('dmsd-' + key + '-list');
+  if (!list) return;
+  const cur = distFilters[_dMsdKeys[key]] || [];
+  list.innerHTML = '';
+  if (!options.length) { list.innerHTML = '<div class="msd-empty">No options</div>'; return; }
+  options.forEach(opt => {
+    const item = document.createElement('div');
+    item.className = 'msd-item'; item.dataset.val = opt;
+    const chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.id = 'dmsd_' + key + '_' + opt;
+    chk.checked = cur.includes(opt);
+    chk.addEventListener('change', () => onDMsdChange(key));
+    const lbl = document.createElement('label');
+    lbl.htmlFor = chk.id; lbl.textContent = opt;
+    item.appendChild(chk); item.appendChild(lbl);
+    list.appendChild(item);
+  });
+}
+
+function onDMsdChange(key) {
+  const list = document.getElementById('dmsd-' + key + '-list');
+  const checked = [...list.querySelectorAll('input[type=checkbox]:checked')].map(c => c.closest('.msd-item').dataset.val);
+  distFilters[_dMsdKeys[key]] = checked;
+  updateDMsdBtn(key);
+  applyDistFilters();
+}
+
+function updateDMsdBtn(key) {
+  const btn = document.getElementById('dmsd-' + key + '-btn');
+  if (!btn) return;
+  const sel = distFilters[_dMsdKeys[key]] || [];
+  const lbl = _dMsdLabels[key];
+  if (!sel.length) {
+    btn.innerHTML = lbl + ' <span class="msd-arrow">▾</span>';
+    btn.classList.remove('active');
+  } else if (sel.length === 1) {
+    btn.innerHTML = esc(sel[0]) + ' <span class="msd-arrow">▾</span>';
+    btn.classList.add('active');
+  } else {
+    btn.innerHTML = lbl + ' <strong>' + sel.length + '</strong> <span class="msd-arrow">▾</span>';
+    btn.classList.add('active');
+  }
+}
+
+function toggleDMsd(key, e) {
+  if (e) e.stopPropagation();
+  ['dept','band','desig','loc'].forEach(k => {
+    if (k !== key) document.getElementById('dmsd-' + k + '-panel').classList.remove('open');
+  });
+  document.getElementById('dmsd-' + key + '-panel').classList.toggle('open');
+}
+
+function dMsdSearch(key, q) {
+  const list = document.getElementById('dmsd-' + key + '-list');
+  if (!list) return;
+  const lq = q.toLowerCase();
+  list.querySelectorAll('.msd-item').forEach(item => {
+    item.style.display = item.dataset.val.toLowerCase().includes(lq) ? '' : 'none';
+  });
+}
+
+// ── Analytics MSD engine (prefix: amsd-) ─────────────────────
+const _aMsdKeys   = { band:'band', desig:'desig', mgr:'mgr' };
+const _aMsdLabels = { band:'Grade', desig:'Designation', mgr:'Manager' };
+
+function buildAMsdLists(emps) {
+  const s = v => String(v == null ? '' : v).trim();
+  const uniq = k => [...new Set(emps.map(e => s(e[k])).filter(Boolean))].sort();
+  buildAMsdList('band',  uniq('band'));
+  buildAMsdList('desig', uniq('designation'));
+  buildAMsdList('mgr',   uniq('managerName'));
+  updateAMsdBtn('band'); updateAMsdBtn('desig'); updateAMsdBtn('mgr');
+}
+
+function buildAMsdList(key, options) {
+  const list = document.getElementById('amsd-' + key + '-list');
+  if (!list) return;
+  const cur = anFilters[_aMsdKeys[key]] || [];
+  list.innerHTML = '';
+  if (!options.length) { list.innerHTML = '<div class="msd-empty">No options</div>'; return; }
+  options.forEach(opt => {
+    const item = document.createElement('div');
+    item.className = 'msd-item'; item.dataset.val = opt;
+    const chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.id = 'amsd_' + key + '_' + opt;
+    chk.checked = cur.includes(opt);
+    chk.addEventListener('change', () => onAMsdChange(key));
+    const lbl = document.createElement('label');
+    lbl.htmlFor = chk.id; lbl.textContent = opt;
+    item.appendChild(chk); item.appendChild(lbl);
+    list.appendChild(item);
+  });
+}
+
+function onAMsdChange(key) {
+  const list = document.getElementById('amsd-' + key + '-list');
+  const checked = [...list.querySelectorAll('input[type=checkbox]:checked')].map(c => c.closest('.msd-item').dataset.val);
+  anFilters[_aMsdKeys[key]] = checked;
+  updateAMsdBtn(key);
+  applyAnFilters();
+}
+
+function updateAMsdBtn(key) {
+  const btn = document.getElementById('amsd-' + key + '-btn');
+  if (!btn) return;
+  const sel = anFilters[_aMsdKeys[key]] || [];
+  const lbl = _aMsdLabels[key];
+  if (!sel.length) {
+    btn.innerHTML = lbl + ' <span class="msd-arrow">▾</span>';
+    btn.classList.remove('active');
+  } else if (sel.length === 1) {
+    btn.innerHTML = esc(sel[0]) + ' <span class="msd-arrow">▾</span>';
+    btn.classList.add('active');
+  } else {
+    btn.innerHTML = lbl + ' <strong>' + sel.length + '</strong> <span class="msd-arrow">▾</span>';
+    btn.classList.add('active');
+  }
+}
+
+function toggleAMsd(key, e) {
+  if (e) e.stopPropagation();
+  ['band','desig','mgr'].forEach(k => {
+    if (k !== key) document.getElementById('amsd-' + k + '-panel').classList.remove('open');
+  });
+  document.getElementById('amsd-' + key + '-panel').classList.toggle('open');
+}
+
+function aMsdSearch(key, q) {
+  const list = document.getElementById('amsd-' + key + '-list');
+  if (!list) return;
+  const lq = q.toLowerCase();
+  list.querySelectorAll('.msd-item').forEach(item => {
+    item.style.display = item.dataset.val.toLowerCase().includes(lq) ? '' : 'none';
+  });
+}
+
+// BFS full-span by manager email (reliable, used for HR view-as)
+function _anFullSpanByEmail(rootEmail, allEmps) {
+  const s = v => String(v == null ? '' : v).toLowerCase().trim();
+  const inSpan = new Set();  // empEmails in the subtree
+  const visited = new Set();
+  const queue = [s(rootEmail)];
+  while (queue.length) {
+    const mgr = queue.shift();
+    if (!mgr || visited.has(mgr)) continue;
+    visited.add(mgr);
+    allEmps.filter(e => s(e.managerEmail) === mgr).forEach(e => {
+      const ee = s(e.empEmail);
+      if (ee) { inSpan.add(ee); queue.push(ee); }
+    });
+  }
+  return inSpan;
+}
+
+function _showAnScopeToggle(show) {
+  const wrap = document.getElementById('an-scope-wrap');
+  if (!wrap) return;
+  wrap.style.display = show ? '' : 'none';
+  document.getElementById('an-sc-d').classList.toggle('active', anScope === 'direct');
+  document.getElementById('an-sc-a').classList.toggle('active', anScope === 'all');
+}
+
+function setAnScope(scope) {
+  anScope = scope;
+  _showAnScopeToggle(true);
+  applyAnFilters();
+}
+
+function onAnViewAsChange() {
+  anViewAs = document.getElementById('an-mgr-sel').value;
+  anScope = 'direct'; // reset to direct on manager change
+  _showAnScopeToggle(!!anViewAs);
+  applyAnFilters();
+}
+
+function applyAnFilters() {
+  if (!distRaw) return;
+  const allEmps = distRaw.employeeList || [];
+  const s = v => String(v == null ? '' : v).trim();
+
+  let emps = allEmps;
+
+  if (distRaw.isHR) {
+    // HR: scope to selected manager's team (anViewAs is managerEmail)
+    if (anViewAs) {
+      const rootEmail = anViewAs.toLowerCase();
+      if (anScope === 'direct') {
+        emps = allEmps.filter(e => String(e.managerEmail || '').toLowerCase() === rootEmail);
+      } else {
+        const span = _anFullSpanByEmail(rootEmail, allEmps);
+        emps = allEmps.filter(e => span.has(String(e.empEmail || '').toLowerCase()));
+      }
+    }
+    // No view-as = show everyone (no scope filter)
+  } else {
+    // Manager: direct = isDirect only, all = full scoped list
+    if (anScope === 'direct') {
+      emps = allEmps.filter(e => e.isDirect);
+    }
+    // anScope === 'all': use full list as-is (already scoped to their span by backend)
+  }
+
+  // Apply MSD filters
+  if (anFilters.band.length)  emps = emps.filter(e => anFilters.band.includes(s(e.band)));
+  if (anFilters.desig.length) emps = emps.filter(e => anFilters.desig.includes(s(e.designation)));
+  if (anFilters.mgr.length)   emps = emps.filter(e => anFilters.mgr.includes(s(e.managerName)));
+
+  // Re-render all analytics with filtered set
+  _anSummary(emps, distRaw);
+  _anOverall(emps);
+  _anPromo(emps);
+  _anGrade(emps);
+  _anDept(emps);
+  _anManagers(emps);
+  _anAlignment(emps);
+}
+
+// ── COLUMN CUSTOMIZER ──────────────────────────────────────
+const SR_COL_DEFS = [
+  { key:'dept',      label:'Dept',        vis:true  },
+  { key:'team',      label:'Team',        vis:false },
+  { key:'grade',     label:'Grade',       vis:true  },
+  { key:'desig',     label:'Designation', vis:true  },
+  { key:'manager',   label:'Manager',     vis:true  },
+  { key:'selfRtg',   label:'Self Rtg',    vis:true  },
+  { key:'mgrRtg',    label:'Mgr Rtg',     vis:true  },
+  { key:'oct25',     label:'Oct-25 Rtg',  vis:false },
+  { key:'apr25',     label:'Apr-25 Rtg',  vis:false },
+  { key:'lastPromo', label:'Last Promo',  vis:false },
+  { key:'meScore',   label:'ME Score',    vis:false },
+  { key:'npsScore',  label:'NPS Score',   vis:false },
+  { key:'final',     label:'Final',       vis:true  },
+];
+
+function loadColConfig() {
+  try {
+    const s = localStorage.getItem('srColConfig');
+    if (s) {
+      const saved = JSON.parse(s);
+      const keys = new Set(saved.map(c => c.key));
+      const merged = [...saved];
+      SR_COL_DEFS.forEach(def => { if (!keys.has(def.key)) merged.push({...def}); });
+      return merged;
+    }
+  } catch(e) {}
+  return SR_COL_DEFS.map(c => ({...c}));
+}
+
+function saveColConfig(cfg) {
+  try { localStorage.setItem('srColConfig', JSON.stringify(cfg)); } catch(e) {}
+}
+
+let _ccDragSrc = null;
+
+function openColCustomizer() {
+  document.getElementById('col-cust-overlay').classList.add('open');
+  renderColCustRows(loadColConfig());
+}
+
+function closeColCustomizer() {
+  document.getElementById('col-cust-overlay').classList.remove('open');
+}
+
+function renderColCustRows(cfg) {
+  const container = document.getElementById('col-cust-rows');
+  container.innerHTML = '';
+  cfg.forEach(col => {
+    const row = document.createElement('div');
+    row.className = 'col-row';
+    row.dataset.key = col.key;
+    row.draggable = true;
+    row.innerHTML =
+      `<span class="col-drag">⠿</span>` +
+      `<input type="checkbox" id="colck_${col.key}"${col.vis ? ' checked' : ''}>` +
+      `<label class="col-row-label" for="colck_${col.key}">${esc(col.label)}</label>`;
+    row.addEventListener('dragstart', e => {
+      _ccDragSrc = row; row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragend', () => {
+      row.classList.remove('dragging'); _ccDragSrc = null;
+      container.querySelectorAll('.col-row.drag-over').forEach(r => r.classList.remove('drag-over'));
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (_ccDragSrc && _ccDragSrc !== row) row.classList.add('drag-over');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      if (!_ccDragSrc || _ccDragSrc === row) return;
+      row.classList.remove('drag-over');
+      const allRows = [...container.querySelectorAll('.col-row')];
+      const tgtIdx = allRows.indexOf(row);
+      const srcIdx = allRows.indexOf(_ccDragSrc);
+      if (srcIdx < tgtIdx) container.insertBefore(_ccDragSrc, row.nextSibling);
+      else container.insertBefore(_ccDragSrc, row);
+    });
+    container.appendChild(row);
+  });
+}
+
+function applyColConfig() {
+  const container = document.getElementById('col-cust-rows');
+  const newCfg = [...container.querySelectorAll('.col-row')].map(row => {
+    const key = row.dataset.key;
+    const def = SR_COL_DEFS.find(d => d.key === key) || { label: key };
+    return { key, label: def.label, vis: row.querySelector('input[type=checkbox]').checked };
+  });
+  saveColConfig(newCfg);
+  closeColCustomizer();
+  if (srRaw) renderSrTable(srRaw);
+}
+
+function resetColConfig() {
+  try { localStorage.removeItem('srColConfig'); } catch(e) {}
+  renderColCustRows(SR_COL_DEFS.map(c => ({...c})));
+  if (srRaw) renderSrTable(srRaw);
+}
+
+function toggleSrSidebar() {
+  const sb  = document.getElementById('sr-sidebar');
+  const btn = document.getElementById('sdb-toggle');
+  const collapsed = sb.classList.toggle('collapsed');
+  if (btn) { btn.textContent = collapsed ? '‹' : '›'; btn.title = collapsed ? 'Expand' : 'Collapse'; }
+  try { localStorage.setItem('srSidebarCollapsed', collapsed ? '1' : '0'); } catch(e) {}
+}
+
+function initSrSidebarState() {
+  try {
+    if (localStorage.getItem('srSidebarCollapsed') === '1') {
+      const sb  = document.getElementById('sr-sidebar');
+      const btn = document.getElementById('sdb-toggle');
+      if (sb)  sb.classList.add('collapsed');
+      if (btn) { btn.textContent = '‹'; btn.title = 'Expand'; }
+    }
+  } catch(e) {}
+}
+
+// Returns a text or HTML value for a given column key
+function _srColValue(key, emp, snap, html) {
+  switch(key) {
+    case 'dept':      return esc(emp['Department'] || '');
+    case 'team':      return esc(snap['Team'] || emp['Team'] || '');
+    case 'grade':     return esc(String(emp['Band'] || ''));
+    case 'desig':     return esc(emp['Designation'] || '');
+    case 'manager':   return esc(emp['Manager Name'] || '');
+    case 'selfRtg':   { const v = String(snap['Self_Rating'] || '').trim(); return html ? chip(v) : v; }
+    case 'mgrRtg':    { const v = String(snap['Manager_Rating'] || snap['HRIS_Rating'] || '').trim(); return html ? chip(v) : v; }
+    case 'oct25':     return esc(String(snap['Oct_25_Rating'] || ''));
+    case 'apr25':     return esc(String(snap['Apr_25_Rating'] || ''));
+    case 'lastPromo': return esc(String(snap['Last_Promotion'] || ''));
+    case 'meScore':   return esc(String(snap['ME_Score'] || ''));
+    case 'npsScore':  return esc(String(snap['NPS_Score'] || ''));
+    case 'final':     { const v = String(snap['Final_Rating'] || '').trim(); return html ? chip(v) : v; }
+    default:          return '';
+  }
+}
+
+function showToast(msg, duration) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), duration || 3200);
+}
+</script>
+
+<!-- Column Customizer Overlay -->
+<div class="col-cust-overlay" id="col-cust-overlay" onclick="if(event.target===this)closeColCustomizer()">
+  <div class="col-cust-panel">
+    <div class="col-cust-hdr">
+      <h3>Customize Columns</h3>
+      <button onclick="closeColCustomizer()" title="Close">✕</button>
+    </div>
+    <div class="col-cust-body">
+      <div class="col-cust-hint">Drag rows to reorder · Toggle checkbox to show/hide</div>
+      <div id="col-cust-rows"></div>
+    </div>
+    <div class="col-cust-footer">
+      <button class="col-reset-btn" onclick="resetColConfig()">Reset defaults</button>
+      <button class="col-apply-btn" onclick="applyColConfig()">Apply</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

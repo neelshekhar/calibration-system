@@ -1,0 +1,613 @@
+Annual Performance Calibration System
+Product Requirements Document (PRD)
+Built on Google Apps Script • Google Sheets • Google Drive
+| Version | 1.1 --- Updated Draft | | Status | Draft for Review | | Platform | Google Workspace (Apps Script) | | Employee Scale | 500 – 2,000 employees |
+
+1. Executive Summary
+This document defines the requirements for an Annual Performance Calibration System built entirely within Google Workspace using Google Apps Script and Google Sheets. The system enables HR teams and people managers to run structured, multi-level performance rating calibrations — from initial manager ratings through to final BP-locked outcomes — while enforcing rating distribution targets, managing role-based access, filtering by designation cohorts, and providing a live meeting dashboard for calibration sessions.
+The system replaces ad-hoc spreadsheet processes with a governed, auditable, access-controlled workflow capable of scaling to 500–2,000 employees across multiple departments, levels, geographies, and designations.
+
+2. Problem Statement
+Performance calibration today suffers from several recurring issues:
+	•	No single source of truth — ratings live in disconnected spreadsheets owned by individual managers
+	•	No access control — anyone with the spreadsheet link can edit any rating
+	•	No audit trail — it is impossible to know who changed what and when
+	•	Distribution curve compliance is manual — HR must count and recount ratings to check distribution
+	•	No designation-level filtering — HR cannot easily review cohorts by specific job titles (e.g., Cluster Ops Manager 1, 2, 3)
+	•	Manual data import — raw employee data from HR systems requires manual copy-paste and cleaning
+	•	Live calibration meetings are chaotic — slides go stale, there is no real-time view of where the distribution stands
+	•	Multi-level calibration is untracked — L1, L2, and L3 overrides are not recorded or visible
+This system solves all of the above within the Google Workspace ecosystem that the organisation already uses.
+
+3. Goals & Non-Goals
+3.1 Goals
+	•	Import and clean employee base data from HRIS CSV/Excel exports via file upload
+	•	Store raw imported data in a standalone Employee Master Database sheet for audit and replay
+	•	Enable filtering and review by Designation cohorts (e.g., Cluster Ops Manager 1, Cluster Ops Manager 2, Team Lead, Director)
+	•	Enforce a 5-tier rating scale with configurable distribution targets per tier group
+	•	Support a 3-level calibration workflow (L1 → L2 → L3) with HR BP override at all levels
+	•	Restrict data entry to authorised panelists per calibration level using Google login + admin whitelist
+	•	Log every rating change with author, timestamp, previous value, and new value
+	•	Provide a live Sheets sidebar showing rating distributions during calibration meetings (with Designation filter support)
+	•	Provide a read-only projector view filterable by Department, Job Level/Band, Designation, Location/Region, and Manager
+	•	Lock all ratings at L3 to prevent further edits
+3.2 Non-Goals
+	•	Integration with HRIS via live API (import is file-based only)
+	•	Goal-setting, OKR tracking, or continuous feedback modules
+	•	Compensation or bonus modelling
+	•	Mobile app or native desktop app — Google Sheets/Web App only
+	•	Real-time bidirectional sync with HRIS (one-way import only)
+
+4. User Personas & Access Roles
+Role
+Level
+Calibration Rights
+Scope
+Direct Manager
+L1
+Submit & edit ratings for direct reports
+Own team only
+Senior Manager / Director
+L2
+Override any L1 rating in their org
+Own org subtree
+VP / Executive
+L3
+Final override; locks all ratings
+Full department
+HR BP
+All Levels
+Edit at any level, view all, never locked out
+Company-wide
+HR Admin
+System
+Import data, manage access lists, configure distribution targets
+Company-wide
+Read-Only Observer
+Meeting
+View projector view during calibration meeting only
+Filtered view
+
+
+5. Rating Scale & Distribution Targets
+5.1 Rating Tiers
+Code
+Label
+Tier Group
+Target %
+Notes
+OP
+Outstanding Performer
+Top
+~15%
+Combined OP+EE ≤ 30%
+EE
+Exceeds Expectations
+Top
+~15%
+Combined OP+EE ≤ 30%
+ME
+Meets Expectations
+Core
+~60–65%
+Configurable centre band
+MSE
+Meets Some Expectations
+Low
+~7%
+Combined MSE+DNME ~10%
+DNME
+Does Not Meet Expectations
+Low
+~3%
+Combined MSE+DNME ~10%
+
+5.2 Distribution Enforcement
+	•	Distribution targets are stored in a Config sheet and are editable by HR Admin before the calibration cycle opens
+	•	Targets are defined at the Tier Group level (Top, Core, Low) — not per individual rating code
+	•	Targets can be overridden by Designation cohort if needed (e.g., Cluster Ops managers may have different distribution targets than Engineering)
+	•	The system shows live % actuals vs. targets in the sidebar and projector view at all times
+	•	Enforcement is a soft warning: the system highlights when a cohort or company-wide distribution is off-target but does not block submission
+	•	HR Admin can optionally enable hard-block mode per cohort in the Config sheet
+
+6. Data Import & Employee Master Database
+6.1 Data Upload Workflow
+Phase 0A — File Upload & Raw Data Storage
+	•	HR Admin uploads a raw CSV or Excel file (any format from HRIS/Workday/SAP) via a custom Google Apps Script file picker dialog
+	•	The raw file is automatically parsed and stored in a new sheet called Employee_Master_Raw
+	•	This raw data sheet serves as the single source of truth and audit trail for all employee records
+	•	Raw data is never overwritten; if a new import is run, a timestamped version is archived (e.g., Employee_Master_Raw_2025-11-15)
+	•	Apps Script creates a database-like table structure within the Google Sheet:
+	•	One row = one employee record
+	•	Column headers automatically inferred from the first row of uploaded file
+	•	All rows consistently formatted (data type validation, trimming, standardisation)
+	•	Unique index on Employee ID to prevent duplicates
+6.2 Employee Master Database Sheet
+Sheet Name: Employee_Master_Raw
+Purpose: Permanent, append-only storage of all imported employee records. This sheet serves as the operational database for the calibration system.
+Columns (auto-detected from upload, typically includes):
+Column
+Type
+Required
+Notes
+Employee ID
+Text
+Yes
+Unique identifier; primary key
+Name
+Text
+Yes
+First + Last Name
+Department
+Text
+Yes
+E.g., Engineering, Sales, Operations
+Designation
+Text
+Yes
+E.g., "Cluster Ops Manager 1", "Team Lead", "Director of Engineering"
+Job Level / Band
+Text
+Yes
+E.g., L4, L5, L6 or IC1, IC2, Manager
+Location / Region
+Text
+Yes
+E.g., Bengaluru, Mumbai, Bangalore-WFH
+Manager Email
+Email
+Yes
+Direct manager's email for hierarchy validation
+Manager Name
+Text
+No
+Helpful for readability
+Start Date
+Date
+No
+For tenure calculations if needed
+HRIS Rating (Prior)
+Text
+No
+Baseline rating from prior year if available
+
+6.3 Import & Clean Function
+Function Name: importEmployeeData()
+Trigger: Manual button in Calibration Tools menu → "Upload & Import Employee Data"
+Process:
+	•	HR Admin clicks the menu item and is prompted with a file picker (supports .csv, .xlsx, .xls)
+	•	File is read into memory; first row treated as headers
+	•	Validation checks run:
+	•	Required columns present: Employee ID, Name, Department, Designation, Manager Email
+	•	No duplicate Employee IDs (last occurrence wins)
+	•	Email fields are valid email format
+	•	Designation field is non-empty
+	•	All text fields are trimmed, capitalised consistently
+	•	A new sheet Employee_Master_Raw is created (or appended if it already exists, with version timestamp)
+	•	Clean records are written using batch setValues() call (not row-by-row for performance)
+	•	A summary dialog displays:
+	•	Total records imported
+	•	Records with warnings (e.g., missing optional fields)
+	•	Duplicates removed
+	•	Any validation errors
+	•	The Employees sheet (used in calibration workflow) is automatically refreshed with the cleaned data
+6.4 Employee Master Queries
+The Employee_Master_Raw sheet can be queried via Apps Script to:
+	•	Retrieve all employees by Designation for cohort analysis
+	•	Build the distribution calculation by Designation + Department
+	•	Generate reports filtered by Designation without needing additional data pulls
+	•	Support time-series tracking (if multiple imports are archived with timestamps)
+
+7. Data Architecture & Google Sheets Structure
+7.1 Master Spreadsheet Tabs
+Sheet Tab
+Purpose
+Who Can Edit
+Config
+Rating scale, distribution targets, calibration cycle dates, enforcement mode, Designation list
+HR Admin only
+Access_Control
+Whitelist of panelist emails per level (L1, L2, L3, HR BP)
+HR Admin only
+Employee_Master_Raw
+Raw imported employee data; permanent database table
+System (import only)
+Employees
+Clean data derived from Employee_Master_Raw, ready for calibration; refreshed after each import
+System (import only)
+Ratings
+Core calibration table: one row per employee with columns for L1, L2, L3 rating, each with submitter and timestamp
+Role-gated via Apps Script
+Audit_Log
+Append-only log: timestamp, editor email, employee ID, level changed, old rating, new rating
+Read-only (system writes only)
+Distribution
+Auto-calculated pivot: live % per rating tier by cohort type (including by Designation)
+Read-only (formula-driven)
+Import_Staging
+Temporary tab where HRIS CSV is pasted before clean & import runs
+HR Admin only
+
+7.2 Config Sheet Enhancements
+New sections in Config tab:
+Config Item
+Description
+Editable By
+Rating_Scale
+OP, EE, ME, MSE, DNME labels and codes
+HR Admin
+Distribution_Targets_Global
+Default % targets (Top, Core, Low) applied company-wide
+HR Admin
+Distribution_Targets_By_Designation
+Optional override targets for specific Designations (e.g., "Cluster Ops Manager 1" may have tighter OP% limit)
+HR Admin
+Active_Designations
+Dropdown list of all Designations currently in use; auto-populated from Employee_Master_Raw on each import
+System (auto-refresh)
+Calibration_Cycle_Dates
+L1_Open, L1_Close, L2_Open, L2_Close, L3_Open, L3_Close
+HR Admin
+Enforcement_Mode
+Soft (warning) or Hard (block) per Tier Group or per Designation
+HR Admin
+
+7.3 Ratings Sheet Column Structure
+Each employee row in the Ratings sheet contains:
+Column Group
+Columns
+Description
+Employee Identity
+EmpID, Name, Dept, Band, Designation, Location, Manager
+Copied from Employee_Master_Raw; read-only in Ratings
+HRIS Base Rating
+HRIS_Rating
+Original rating imported from HRIS export; never overwritten
+L1 Calibration
+L1_Rating, L1_Submitter, L1_Timestamp, L1_Status
+Manager-entered rating; Status = Draft / Submitted
+L2 Calibration
+L2_Rating, L2_Submitter, L2_Timestamp, L2_Override_Flag
+Director override; flag = TRUE if different from L1
+L3 Calibration
+L3_Rating, L3_Submitter, L3_Timestamp, L3_Locked
+VP final rating; Locked = TRUE freezes all edits
+Final Rating
+Final_Rating
+Computed: L3 if set, else L2, else L1, else HRIS baseline
+
+
+8. Calibration Workflow
+8.1 Workflow Overview
+Flow: HRIS Export → File Upload & Database Import → L1 Submission → L2 Review & Override → L3 Final Lock → Calibration Meeting (with Designation Filtering) → Export
+8.2 Phase 0 — Data Import & Database Storage
+	•	HR Admin exports employees from HRIS (Workday / SAP) as CSV or Excel
+	•	HR Admin opens the Calibration spreadsheet and selects Calibration Tools > Upload & Import Employee Data
+	•	File picker dialog opens; HR Admin selects the CSV/Excel file
+	•	Apps Script function importEmployeeData() runs:
+	•	Parses file and validates all required fields
+	•	Trims whitespace, standardises capitalisation, validates emails
+	•	Deduplicates on Employee ID (last row wins)
+	•	Writes clean records to Employee_Master_Raw sheet (as permanent database)
+	•	Refreshes Employees sheet with cleaned data
+	•	Initialises Ratings sheet with employee records and empty L1/L2/L3 columns
+	•	Copies any HRIS_Rating field into the HRIS_Rating column as baseline
+	•	Auto-populates Active_Designations list in Config from the imported data
+	•	A summary dialog shows: records imported, records skipped, errors found, designations detected
+8.3 Phase 1 — L1 Calibration (Direct Managers)
+	•	System emails each L1 panelist a link to their filtered view of the Ratings sheet
+	•	Each manager sees only their direct reports (filtered by Manager email = their login)
+	•	Manager can also filter by Designation to review cohorts (e.g., "show me all Cluster Ops Manager 1 reports")
+	•	Manager selects a rating (OP / EE / ME / MSE / DNME) from a dropdown for each employee
+	•	Manager clicks "Submit L1 Ratings" button which triggers an Apps Script function that:
+	•	Verifies the submitter's Google email is in the L1 whitelist in Access_Control
+	•	Verifies the manager owns this employee record (Manager column match)
+	•	Writes the rating, submitter email, and timestamp to L1_Rating / L1_Submitter / L1_Timestamp
+	•	Sets L1_Status = Submitted and writes an entry to Audit_Log
+	•	Sends a confirmation email to the manager
+	•	Managers can edit and re-submit until the L1 window is closed by HR Admin in Config
+8.4 Phase 2 — L2 Calibration (Senior Managers / Directors)
+	•	L2 phase opens once HR Admin sets L2_Open = TRUE in Config
+	•	L2 panelists see all employees within their org subtree
+	•	L2 panelists can filter by Designation to review specific cohorts (e.g., "Cluster Ops Manager 1" vs. "Cluster Ops Manager 2")
+	•	L2 panelists can override any L1 rating; if overridden, L2_Override_Flag is set to TRUE
+	•	Unmodified employees carry forward their L1 rating automatically
+	•	Access enforcement: submitter must be in the L2 whitelist AND the employee must sit in their reporting hierarchy
+	•	All overrides are written to Audit_Log with previous and new values
+8.5 Phase 3 — L3 Final Calibration (VPs / Executives)
+	•	L3 phase opens once HR Admin sets L3_Open = TRUE in Config
+	•	L3 panelists see their full department and can filter by Designation
+	•	After final review, VP clicks "Lock Department" which sets L3_Locked = TRUE for all their employees
+	•	Once locked, no further edits are possible for that employee — Apps Script enforces this on every write
+	•	HR BP is the only role that can unlock an employee for re-editing after L3 lock
+	•	HR Admin can run a "Lock All" to close the entire cycle
+8.6 HR BP Override (All Levels)
+	•	HR BP email(s) are stored in a dedicated HR_BP list in Access_Control
+	•	HR BP can edit any rating at any level, at any time, regardless of lock status
+	•	HR BP can also filter by Designation when reviewing and making adjustments
+	•	All HR BP changes are tagged in Audit_Log with role = HR_BP for easy filtering
+
+9. Cohort Analysis & Designation Filtering
+9.1 Designation as Primary Cohort Dimension
+The system treats Designation as a first-class dimension for filtering and analysis:
+	•	Distribution calculations compute % actuals vs. targets by Designation in addition to by Department and Level
+	•	All panelists (L1, L2, L3) can filter their view by one or more Designations
+	•	The Config sheet maintains a curated list of Active_Designations (auto-refreshed after each import)
+	•	HR Admin can set different distribution targets per Designation if needed (e.g., Cluster Ops Manager 1 may have stricter performance curve than generic roles)
+9.2 Designation Cohort Examples
+Designation
+Count
+Department
+Primary Use Case
+Cluster Ops Manager 1
+45
+Operations
+Team leads managing operations clusters
+Cluster Ops Manager 2
+30
+Operations
+Senior cluster managers with expanded scope
+Cluster Ops Manager 3
+12
+Operations
+Principal cluster managers reporting to VP
+Team Lead
+120
+Engineering
+First-line engineering managers
+Senior Engineer
+200
+Engineering
+Individual contributor, senior level
+Director of Engineering
+8
+Engineering
+Department heads
+
+9.3 Designation-Based Filtering in UI
+Sidebar & Projector View Filter Controls:
+	•	Multi-select Designation filter (e.g., show Cluster Ops Manager 1 AND Cluster Ops Manager 2)
+	•	Can be combined with Department, Level/Band, Location, Manager filters
+	•	Distribution chart updates to show % by selected Designation(s) only
+	•	Employee list below chart shows all selected employees with Designation prominently displayed
+
+10. Access Control
+10.1 Dual-Layer Access Model
+Access is enforced by combining two checks on every write operation:
+	•	Google Account Authentication — the user must be signed into a recognised Google account (enforced via Session.getActiveUser().getEmail())
+	•	Admin Whitelist Check — the authenticated email must appear in the Access_Control sheet under the correct level column (L1, L2, L3, or HR_BP)
+Both checks must pass. Failing either check results in an error dialog and no data is written.
+10.2 Access Control Sheet Structure
+L1_Panelists
+L2_Panelists
+L3_Panelists
+HR_BP
+manager1@co.com
+director1@co.com
+vp1@co.com
+hrvp@co.com
+manager2@co.com
+director2@co.com
+vp2@co.com
+(additional HR BPs)
+
+10.3 Sheet-Level Protection
+	•	Config, Access_Control, Employee_Master_Raw, Employees, Audit_Log, and Distribution tabs are protected via Google Sheets range protection — only HR Admin service account can edit
+	•	Ratings sheet is protected at the column level — direct cell editing is blocked; all writes go through Apps Script functions only
+	•	Import_Staging is writable by HR Admin; cleared after each import run
+
+11. Audit Trail
+Every rating change — regardless of level — is appended to the Audit_Log sheet. The log is append-only; no Apps Script function ever deletes or updates rows in this sheet.
+Timestamp
+Editor Email
+Employee ID
+Employee Name
+Designation
+Level
+Old Rating
+New Rating
+2025-11-03 14:22:11
+mgr@co.com
+EMP-0042
+Jane Smith
+Cluster Ops Manager 1
+L1
+ME
+EE
+2025-11-05 09:14:03
+dir@co.com
+EMP-0042
+Jane Smith
+Cluster Ops Manager 1
+L2
+EE
+OP
+
+	•	Audit_Log can be filtered and exported by HR Admin at any time
+	•	HR Admin can use built-in filter views to see: changes by level, changes by editor, changes by Designation, overrides only (L2_Override_Flag = TRUE), HR BP interventions
+
+12. Live Calibration Meeting UI
+12.1 Sheets Sidebar — Live Distribution Panel
+A custom Google Sheets sidebar (built with HTML Service) is opened by HR Admin during the calibration meeting. It refreshes automatically every 30 seconds and on demand.
+	•	Displays a real-time bar or donut chart of the current rating distribution
+	•	Shows actual % vs. target % per tier group (Top, Core, Low) with colour coding:
+	•	Green: within target range
+	•	Amber: within 2% of boundary
+	•	Red: outside target range
+	•	Cohort filter controls: Department, Job Level/Band, Designation, Location/Region, Manager — can be combined
+	•	Shows total headcount in current filter and how many employees still have no rating
+	•	"Refresh Now" button triggers an immediate recalculation
+	•	If a custom target is defined for a selected Designation, the sidebar shows that target (not the global default)
+12.2 Projector / Read-Only View
+A separate Google Apps Script Web App URL serves as a read-only projector screen for the calibration meeting room display.
+	•	No login required to view (access is by secret URL distributed by HR Admin)
+	•	Displays the same distribution chart as the sidebar, in full-screen layout
+	•	Filter controls are available on the projector view so HR can focus the room on one cohort at a time
+	•	Employee name list below the chart shows: Name, Department, Designation, Band, Current Final Rating, Override Flag
+	•	Rated / Unrated count prominently displayed at top
+	•	Auto-refreshes every 60 seconds; manual refresh button available
+	•	Does not expose salary, compensation, or any fields other than those listed above
+
+13. Google Apps Script Functions Reference
+Function Name
+Trigger
+Description
+importEmployeeData()
+Manual (button)
+Opens file picker, reads CSV/Excel, validates, deduplicates, writes to Employee_Master_Raw and Employees, initialises Ratings rows
+submitL1Rating(empId, rating)
+Button / sidebar
+Validates L1 access, writes rating + metadata, logs to Audit_Log
+submitL2Override(empId, rating)
+Button / sidebar
+Validates L2 access + hierarchy, writes override, sets flag, logs
+submitL3Final(empId, rating)
+Button / sidebar
+Validates L3 access, writes final rating, logs
+lockDepartment(dept)
+Button (VP)
+Sets L3_Locked = TRUE for all employees in dept; confirms count before executing
+hrBpOverride(empId, level, rating)
+Sidebar
+Bypasses lock; validates HR BP role; writes rating; logs with HR_BP tag
+checkAccess(email, level)
+Internal
+Returns TRUE/FALSE after checking Google login and Access_Control whitelist
+getDistribution(filters)
+Sidebar / Web App
+Returns live % per tier group for given cohort filter combination (supports Designation filter)
+openSidebar()
+Menu item
+Opens the Live Distribution sidebar panel in Google Sheets
+sendL1InviteEmails()
+Manual (button)
+Emails each L1 panelist their filtered sheet link and deadline
+exportFinalRatings()
+Manual (button)
+Exports Final_Rating column + employee fields (including Designation) to a new sheet or CSV for HRIS upload
+
+
+14. Custom Sheets Menu
+On opening the spreadsheet, a custom menu "Calibration Tools" is added to the Google Sheets toolbar with the following items:
+	•	Upload & Import Employee Data (NEW)
+	•	Import & Clean HRIS Data
+	•	Send L1 Invite Emails
+	•	Open Live Distribution Sidebar
+	•	Open Projector View (Web App URL)
+	•	Export Final Ratings
+	•	─────────────── (separator)
+	•	Admin: Manage Access Control
+	•	Admin: Edit Config & Targets (updated to include Designation targets)
+	•	Admin: Lock All (Close Cycle)
+
+15. Non-Functional Requirements
+Category
+Requirement
+Detail
+Performance
+Handle 500–2,000 employee rows
+Batch writes using setValues() not individual setValue() calls; avoid per-row API calls
+Performance
+Sidebar refresh < 3 seconds
+Distribution calculated server-side and returned as JSON; no sheet reads in client JS
+Performance
+File upload < 10 seconds for 2,000 rows
+Use Sheets batch API and avoid loop iterations
+Security
+No direct cell editing of protected columns
+Sheet protection + Apps Script server-side validation on every write
+Security
+Audit log is tamper-evident
+Audit_Log is protected; only the Apps Script service account can append
+Security
+Employee_Master_Raw cannot be manually edited
+Locked to prevent accidental data corruption; only import function writes
+Reliability
+Projector view available without login
+Web App deployed as "Execute as: Me, Access: Anyone" with secret URL
+Reliability
+File upload resilience
+If upload fails, system rolls back and notifies HR Admin; no partial data committed
+Usability
+No code changes needed between cycles
+All configuration (dates, targets, panelists, Designation settings) lives in Config and Access_Control sheets
+Data Integrity
+HRIS baseline never overwritten
+HRIS_Rating column is write-once on import; protected thereafter
+Data Integrity
+Employee_Master_Raw is append-only audit trail
+Previous imports archived with timestamp; can replay or audit historical imports
+
+
+16. Suggested Implementation Phases
+Phase
+Name
+Scope
+Est. Effort
+Phase 1
+Foundation
+Sheet structure, Config tab, Access_Control tab, basic Ratings schema, Employee_Master_Raw setup
+1–2 weeks
+Phase 2
+Data Import & Database
+File upload function, Employee_Master_Raw import & storage, Designation auto-detection and Config population
+1–2 weeks
+Phase 3
+L1 Workflow
+L1 rating submission, access validation, Audit_Log, confirmation emails, custom menu, Designation filtering in L1 view
+1–2 weeks
+Phase 4
+L2 & L3 Workflow + Filters
+L2 override logic, L3 lock logic, HR BP override (replacing HR VP), hierarchy validation, Designation-based filtering and cohort analysis
+1–2 weeks
+Phase 5
+Live Meeting UI
+Sheets sidebar with distribution chart and filters (including Designation filter), projector Web App view, auto-refresh
+1–2 weeks
+Phase 6
+Hardening & UAT
+Performance testing at 2,000 rows, error handling, file upload stress testing, HR Admin UAT, export function
+1 week
+
+
+17. Open Questions & Decisions Needed
+	•	Designation-specific targets: Should each Designation have independent distribution curve targets, or use company-wide defaults?
+	•	Hierarchy for Designation filtering: Should L2 panelists see Designation filters only for their org, or all company Designations?
+	•	File upload format: Should the system accept only CSV, or also XLSX, TSV, and JSON exports from different HRIS vendors?
+	•	Employee_Master_Raw archival: After how many import cycles should old snapshots be archived to a separate "historical" sheet for storage optimization?
+	•	Duplicate handling: If an Employee ID appears in multiple imports, should the system merge or replace? (Currently: last row wins)
+	•	ME target %: Confirm whether ME should target 60% or 65% (gap between Top 30% and Low 10% constraints)
+	•	Hard vs. soft enforcement: Should any cohort or Designation have hard-block distribution enforcement enabled by default?
+	•	Hierarchy data: How is the L2 reporting hierarchy defined? Is there a manager-of-manager column in the HRIS export, or does it need to be derived?
+	•	Projector URL security: Is a secret URL sufficient, or should the projector view require Google login?
+	•	Cycle naming: Should the system support multiple named calibration cycles (e.g., Mid-Year vs. Annual) in the same spreadsheet, or one cycle per file?
+	•	Notification cadence: Should automated reminder emails be sent to L1 panelists who have not submitted by X days before deadline?
+	•	Export format: What format does the final rating export need to be in for HRIS re-import (CSV column names, rating code format)?
+	•	Designation list maintenance: Should HR Admin be able to manually add/remove Designations from the Active list, or should it always be auto-detected?
+
+Appendix A: Glossary
+Term
+Definition
+Calibration
+The process of reviewing and aligning performance ratings across a group to ensure fairness and distribution compliance
+Cohort
+A filtered group of employees used for distribution analysis, e.g. a department, job band, or Designation
+Designation
+The specific job title or role of an employee, e.g. "Cluster Ops Manager 1", "Senior Engineer", "Director of Engineering"
+Distribution Curve
+The target percentage of employees expected to fall in each rating tier group
+Employee_Master_Raw
+Permanent database table within Google Sheets storing all imported employee records; serves as audit trail and source of truth for employee master data
+HRIS
+Human Resource Information System — the source system for employee master data (e.g. Workday, SAP)
+L1 / L2 / L3
+Calibration levels corresponding to Direct Manager, Senior Manager/Director, and VP/Executive respectively
+Override
+A rating change made at L2 or L3 that differs from the rating entered at the previous level
+Panelist
+An individual authorised to submit or override ratings at a given calibration level
+Projector View
+A read-only web page showing live distribution data, designed for display on a meeting room screen
+HR BP
+Human Resources Business Partner; replaces "HR VP" — has company-wide edit rights at all calibration levels and can override L3 locks
+

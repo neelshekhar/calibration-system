@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { height: 100%; }
+    :root {
+      --orange: #fc8019; --orange-dim: rgba(252,128,25,.10);
+      --bg: #f5f3ef; --surface: #fff; --border: rgba(0,0,0,.09);
+      --text: #1a1814; --muted: #6b6560; --muted2: #b5afa8;
+      --green: #1a8a4a; --red: #dc2626; --amber: #d97706;
+      --green-bg: #d1fae5; --red-bg: #fee2e2; --amber-bg: #fef3c7;
+    }
+    body {
+      font-family: 'Google Sans', Roboto, Arial, sans-serif;
+      font-size: 13px; color: var(--text);
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      height: 100%; overflow: hidden;
+    }
+
+    /* ── Step indicator ── */
+    .steps {
+      display: flex; align-items: center;
+      padding: 14px 24px 0;
+      gap: 0; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .step-item {
+      display: flex; align-items: center; gap: 7px;
+      padding-bottom: 12px;
+      font-size: 12px; font-weight: 600; color: var(--muted2);
+      position: relative;
+    }
+    .step-item.active   { color: var(--orange); }
+    .step-item.done     { color: var(--green); }
+    .step-dot {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #e5e0d8; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .step-item.active .step-dot { background: var(--orange); color: #fff; }
+    .step-item.done   .step-dot { background: var(--green);  color: #fff; }
+    .step-line { flex: 1; height: 1px; background: #e5e0d8; margin: 0 6px; margin-bottom: 12px; }
+
+    /* ── Scrollable body ── */
+    .body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+    /* ── Section title ── */
+    .section-title {
+      font-size: 15px; font-weight: 700; margin-bottom: 4px;
+    }
+    .section-sub { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      border: 2px dashed #d1cdc7; border-radius: 10px;
+      background: var(--surface); padding: 32px 20px;
+      text-align: center; cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--orange); background: #fff7f0; }
+    .drop-zone input[type=file] { display: none; }
+    .drop-icon { font-size: 36px; margin-bottom: 10px; }
+    .drop-label { font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .drop-label strong { color: var(--orange); cursor: pointer; }
+    .drop-formats { font-size: 11px; color: var(--muted2); margin-top: 6px; }
+
+    /* ── File bar ── */
+    .file-bar {
+      display: none; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; margin-top: 12px;
+    }
+    .file-bar.visible { display: flex; }
+    .file-icon { font-size: 22px; }
+    .file-info { flex: 1; }
+    .file-name { font-weight: 600; }
+    .file-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .file-clear { background: none; border: none; cursor: pointer; color: var(--muted2); font-size: 16px; padding: 4px; }
+    .file-clear:hover { color: var(--red); }
+
+    /* ── Parse status ── */
+    .parse-status {
+      font-size: 12px; color: var(--muted);
+      margin-top: 10px; text-align: center; min-height: 18px;
+    }
+
+    /* ── Column mapping table ── */
+    .map-section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted2);
+      margin: 14px 0 6px;
+    }
+    .map-section-label.required { color: var(--orange); }
+
+    .map-table { width: 100%; border-collapse: collapse; }
+    .map-table th {
+      background: #f0ece6; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); padding: 7px 10px; text-align: left;
+      border-bottom: 2px solid var(--border);
+    }
+    .map-table td {
+      padding: 6px 10px; border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .map-table tr:last-child td { border-bottom: none; }
+    .map-table tr:hover td { background: #faf8f5; }
+
+    .field-name { font-weight: 600; font-size: 12.5px; }
+    .field-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .req-badge {
+      display: inline-block; font-size: 9px; font-weight: 700;
+      background: #fee2e2; color: var(--red);
+      border-radius: 3px; padding: 1px 5px; margin-left: 5px; vertical-align: middle;
+    }
+    .opt-badge {
+      display: inline-block; font-size: 9px; font-weight: 600;
+      background: #f3f4f6; color: #6b7280;
+      border-radius: 3px; padding: 1px 5px; margin-left: 5px; vertical-align: middle;
+    }
+
+    select.col-map-sel {
+      width: 100%; padding: 5px 8px;
+      border: 1px solid var(--border); border-radius: 6px;
+      font-size: 12px; background: var(--surface);
+      cursor: pointer;
+    }
+    select.col-map-sel.mapped  { border-color: var(--green);  color: var(--green);  }
+    select.col-map-sel.missing { border-color: var(--red);    background: var(--red-bg); }
+    select.col-map-sel.skipped { color: var(--muted2); }
+
+    .sample-val {
+      font-size: 10.5px; color: var(--muted);
+      margin-top: 3px; font-style: italic;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 180px;
+    }
+    .sample-val span { color: var(--text); font-style: normal; }
+
+    /* ── Result panel ── */
+    .result-box {
+      border-radius: 8px; padding: 14px 16px;
+      font-size: 12.5px; line-height: 1.7; margin-bottom: 12px;
+    }
+    .result-box.success { background: var(--green-bg); border: 1px solid #6ee7b7; color: #065f46; }
+    .result-box.error   { background: var(--red-bg);   border: 1px solid #fca5a5; color: var(--red); }
+    .result-box strong { display: block; font-size: 14px; margin-bottom: 6px; }
+
+    /* Collapsible error list */
+    details { margin-top: 8px; }
+    details summary {
+      cursor: pointer; font-size: 11.5px; font-weight: 600;
+      color: var(--amber); list-style: none; padding: 4px 0;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::before { content: '▶ '; font-size: 10px; }
+    details[open] summary::before { content: '▼ '; }
+    .error-list {
+      max-height: 120px; overflow-y: auto;
+      background: #fff; border: 1px solid #fde68a;
+      border-radius: 6px; padding: 8px 12px;
+      margin-top: 6px;
+    }
+    .error-list li { font-size: 11px; color: #92400e; margin-bottom: 3px; padding-left: 2px; }
+
+    .stat-row {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      margin-top: 10px;
+    }
+    .stat-item { display: flex; flex-direction: column; gap: 1px; }
+    .stat-val { font-size: 22px; font-weight: 800; color: var(--orange); line-height: 1; }
+    .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+    /* ── Progress bar ── */
+    .prog-wrap {
+      display: none; background: #e5e0d8; border-radius: 20px;
+      height: 5px; margin-top: 14px; overflow: hidden;
+    }
+    .prog-wrap.visible { display: block; }
+    .prog-bar {
+      height: 100%; background: var(--orange);
+      border-radius: 20px; width: 0%; transition: width .4s ease;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 10px 24px; display: flex;
+      align-items: center; justify-content: space-between;
+      flex-shrink: 0; gap: 12px;
+    }
+    .footer-hint { font-size: 11px; color: var(--muted); }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      padding: 7px 18px; border-radius: 6px; font-size: 13px;
+      font-weight: 600; cursor: pointer; border: none; transition: all .15s;
+    }
+    .btn-primary { background: var(--orange); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #e06e10; }
+    .btn-primary:disabled { background: #d1cdc7; cursor: not-allowed; }
+    .btn-ghost { background: #f0ece6; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #e5e0d8; }
+
+    /* ── Loading spinner ── */
+    .spinner-wrap {
+      display: none; align-items: center; justify-content: center;
+      gap: 10px; padding: 18px 0; color: var(--muted); font-size: 12px;
+    }
+    .spinner-wrap.visible { display: flex; }
+    .spinner {
+      width: 22px; height: 22px;
+      border: 3px solid #e5e0d8; border-top-color: var(--orange);
+      border-radius: 50%; animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<!-- Step indicator -->
+<div class="steps">
+  <div class="step-item active" id="si1">
+    <div class="step-dot" id="sd1">1</div> Upload File
+  </div>
+  <div class="step-line"></div>
+  <div class="step-item" id="si2">
+    <div class="step-dot" id="sd2">2</div> Filter Records
+  </div>
+  <div class="step-line"></div>
+  <div class="step-item" id="si3">
+    <div class="step-dot" id="sd3">3</div> Map Columns
+  </div>
+  <div class="step-line"></div>
+  <div class="step-item" id="si4">
+    <div class="step-dot" id="sd4">4</div> Done
+  </div>
+</div>
+
+<!-- ════════ STEP 1: UPLOAD ════════ -->
+<div class="body" id="step1">
+  <div class="section-title">Upload your employee data file</div>
+  <div class="section-sub">Supported formats: CSV, XLSX, XLS. The first row must be column headers.</div>
+
+  <div class="drop-zone" id="dropZone"
+       onclick="document.getElementById('fileInput').click()"
+       ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="handleFile(this.files[0])">
+    <div class="drop-icon">📄</div>
+    <div class="drop-label">
+      Drag &amp; drop here, or <strong onclick="event.stopPropagation();document.getElementById('fileInput').click()">browse</strong>
+    </div>
+    <div class="drop-formats">.csv · .xlsx · .xls</div>
+  </div>
+
+  <div class="file-bar" id="fileBar">
+    <div class="file-icon" id="fileBarIcon">📊</div>
+    <div class="file-info">
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-meta" id="fileMeta">—</div>
+    </div>
+    <button class="file-clear" onclick="resetAll()" title="Clear file">✕</button>
+  </div>
+
+  <div class="prog-wrap" id="parseProgress">
+    <div class="prog-bar" id="parseBar"></div>
+  </div>
+  <div class="parse-status" id="parseStatus"></div>
+</div>
+
+<!-- ════════ STEP 2: FILTER RECORDS ════════ -->
+<div class="body" id="step2" style="display:none">
+  <div class="section-title">Filter which records to import</div>
+  <div class="section-sub">
+    Select leaders to import their <strong>entire team rollup</strong> (direct + indirect reports at all levels). Combine with a band filter to narrow further. Leave all selected to import everyone.
+  </div>
+
+  <div id="filterCountRow" style="background:var(--green-bg);border:1px solid #6ee7b7;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:600;color:#065f46">
+    <span id="filterCount">—</span>
+  </div>
+
+  <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+
+    <!-- Manager filter -->
+    <div id="mgrFilterBlock" style="flex:1;min-width:260px">
+      <div class="map-section-label" style="margin-top:0">👤 Leader (imports full team rollup)</div>
+      <div style="display:flex;gap:8px;margin-bottom:6px">
+        <button class="btn-ghost" style="font-size:11px;padding:3px 10px" onclick="selectAllImportManagers(true)">Select all</button>
+        <button class="btn-ghost" style="font-size:11px;padding:3px 10px" onclick="selectAllImportManagers(false)">Clear</button>
+      </div>
+      <div id="mgrFilterList" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--surface)">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- Band filter -->
+    <div id="bandFilterBlock" style="min-width:160px">
+      <div class="map-section-label" style="margin-top:0">🏷️ Band / Grade</div>
+      <div style="display:flex;gap:8px;margin-bottom:6px">
+        <button class="btn-ghost" style="font-size:11px;padding:3px 10px" onclick="selectAllImportBands(true)">Select all</button>
+        <button class="btn-ghost" style="font-size:11px;padding:3px 10px" onclick="selectAllImportBands(false)">Clear</button>
+      </div>
+      <div id="bandFilterList" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--surface)">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════════ STEP 3: MAP COLUMNS ════════ -->
+<div class="body" id="step3" style="display:none">
+  <div class="section-title">Map your file's columns</div>
+  <div class="section-sub">
+    We've auto-detected matches where possible. Review and adjust — required fields must be mapped before you can import.
+  </div>
+
+  <div class="map-section-label required">★ Required fields</div>
+  <table class="map-table">
+    <thead>
+      <tr>
+        <th style="width:200px">Field</th>
+        <th>Column in your file</th>
+        <th style="width:180px">Sample value</th>
+      </tr>
+    </thead>
+    <tbody id="reqMappingBody"></tbody>
+  </table>
+
+  <div class="map-section-label" style="margin-top:16px">Optional fields</div>
+  <table class="map-table">
+    <thead>
+      <tr>
+        <th style="width:200px">Field</th>
+        <th>Column in your file</th>
+        <th style="width:180px">Sample value</th>
+      </tr>
+    </thead>
+    <tbody id="optMappingBody"></tbody>
+  </table>
+
+  <div class="prog-wrap" id="importProgress" style="margin-top:16px">
+    <div class="prog-bar" id="importBar"></div>
+  </div>
+  <div class="spinner-wrap" id="importSpinner">
+    <div class="spinner"></div> Importing — this may take a few seconds…
+  </div>
+</div>
+
+<!-- ════════ STEP 4: RESULTS ════════ -->
+<div class="body" id="step4" style="display:none">
+  <div class="section-title">Import complete</div>
+  <div id="resultContent"></div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div class="footer-hint" id="footerHint">Select a file to get started.</div>
+  <div class="btn-row">
+    <button class="btn-ghost" id="btnClose" onclick="google.script.host.close()">Close</button>
+    <button class="btn-ghost" id="btnBack" onclick="goBack()" style="display:none">← Back</button>
+    <button class="btn-primary" id="btnNext" onclick="goNext()" disabled>
+      Next: Map Columns →
+    </button>
+  </div>
+</div>
+
+<script>
+  // ── Field definitions ──────────────────────────────────────
+  const REQUIRED_FIELDS = [
+    { key: 'employee id',   label: 'Employee ID',   desc: 'Unique identifier (primary key)' },
+    { key: 'name',          label: 'Full Name',      desc: 'Employee first + last name' },
+    { key: 'department',    label: 'Department',     desc: 'Business unit or department name' },
+    { key: 'designation',   label: 'Designation',    desc: 'Job title / role (e.g. Cluster Ops Manager 1)' },
+    { key: 'manager email', label: 'Manager Email',  desc: 'Direct manager\'s email address' },
+  ];
+  const OPTIONAL_FIELDS = [
+    { key: 'band',            label: 'Band / Grade',       desc: 'Job level or grade (e.g. L4, IC2)' },
+    { key: 'location',        label: 'Location',           desc: 'City or work location' },
+    { key: 'employee email',  label: 'Employee Email',     desc: 'Employee\'s own email — required for Full Span traversal' },
+    { key: 'manager name',    label: 'Manager Name',       desc: 'Manager\'s display name (for readability)' },
+    { key: 'start date',      label: 'Start Date',         desc: 'Date of joining' },
+    { key: 'team',            label: 'Team',               desc: 'Sub-team or squad within the department' },
+    { key: 'self_rating',     label: 'Self Rating',        desc: 'Employee\'s self-rating from the appraisal tool (e.g. OP, EE, ME)' },
+    { key: 'manager_rating',  label: 'Manager Rating',     desc: 'Manager\'s rating submitted on the HRIS system (e.g. OP, EE, ME)' },
+    { key: 'promotion_rec',   label: 'Promotion Rec',      desc: 'Promotion recommendation — Yes or No' },
+    { key: 'oct_25_rating',   label: 'Oct-25 Rating',      desc: 'Performance rating from Oct 2025 cycle' },
+    { key: 'apr_25_rating',   label: 'Apr-25 Rating',      desc: 'Performance rating from Apr 2025 cycle' },
+    { key: 'last_promotion',  label: 'Last Promotion',     desc: 'Date or cycle of last promotion' },
+    { key: 'me_score',        label: 'ME Score',           desc: 'Manager Effectiveness score' },
+    { key: 'nps_score',       label: 'NPS Score',          desc: 'Net Promoter Score' },
+  ];
+
+  const ALIASES = {
+    'employee id':    ['emp id','emp_id','employee_id','empid','id','employee no','emp no','employee number'],
+    'name':           ['full name','employee name','emp name','employee full name'],
+    'department':     ['dept','department name','dept name','business unit','bu'],
+    'designation':    ['job title','title','role','position','job designation'],
+    'band':           ['job level','level','grade','job band','band level','job grade'],
+    'location':       ['city','region','office','work location','base location','work city'],
+    'employee email': ['work email','email','email address','corporate email','emp email','emp_email','email id','work mail','office email','official email','business email','personal email','user email','login email','sso email','employee_email'],
+    'manager email':  ['manager_email','reporting manager email','manager mail','direct manager email','rm email','manager email id'],
+    'manager name':   ['manager','reporting manager','manager_name','rm name','rm'],
+    'start date':     ['doj','date of joining','join date','joining date','date joined'],
+    'team':           ['team','squad','sub team','sub-team','team name','function team','work team'],
+    'self_rating':    ['self rating','self_rating','self appraisal rating','employee rating','self assessment'],
+    'manager_rating': ['manager rating','manager_rating','hris_rating','hris rating','mgr rating','mgr_rating','reporting manager rating','rm rating','previous rating','prior rating','performance rating','annual rating'],
+    'promotion_rec':  ['promotion','promotion rec','promotion_rec','promo','promo rec','promotion recommendation','promoted','promotion flag'],
+    'oct_25_rating':  ['oct 25 rating','oct-25 rating','oct25 rating','oct 2025 rating','october 2025 rating','h2 2025 rating','h2 rating'],
+    'apr_25_rating':  ['apr 25 rating','apr-25 rating','apr25 rating','apr 2025 rating','april 2025 rating','h1 2025 rating','h1 rating'],
+    'last_promotion': ['last promotion','last_promotion','last promoted','promotion date','last promoted date','last promotion cycle'],
+    'me_score':       ['me score','me_score','manager effectiveness','manager effectiveness score','me'],
+    'nps_score':      ['nps score','nps_score','nps','net promoter score','employee nps'],
+  };
+
+  // ── State ──────────────────────────────────────────────────
+  let currentStep        = 1;
+  let currentFile        = null;
+  let parsedHeaders      = [];
+  let parsedRows         = [];
+  let filteredRows       = [];      // rows after manager/band filter
+  let importColDetected  = {};      // auto-detected column map
+  let allImportManagers  = [];      // [{key, label}] for filter UI
+  let allImportBands     = [];      // string[] for filter UI
+  let selImportManagers  = new Set();
+  let selImportBands     = new Set();
+
+  // ── Step management ────────────────────────────────────────
+  function showStep(n) {
+    [1,2,3,4].forEach(i => {
+      document.getElementById(`step${i}`).style.display = i === n ? 'block' : 'none';
+      const si = document.getElementById(`si${i}`);
+      si.className = 'step-item' + (i === n ? ' active' : (i < n ? ' done' : ''));
+      document.getElementById(`sd${i}`).textContent = i < n ? '✓' : i;
+    });
+    currentStep = n;
+
+    const btnBack = document.getElementById('btnBack');
+    const btnNext = document.getElementById('btnNext');
+    btnNext.style.display = 'inline-flex';
+
+    if (n === 1) {
+      btnBack.style.display = 'none';
+      btnNext.textContent   = 'Next: Filter →';
+      btnNext.disabled      = !currentFile;
+      document.getElementById('footerHint').textContent = currentFile ? `${parsedRows.length} rows ready.` : 'Select a file to get started.';
+    } else if (n === 2) {
+      btnBack.style.display = 'inline-flex';
+      btnNext.textContent   = 'Next: Map Columns →';
+      btnNext.disabled      = filteredRows.length === 0;
+      document.getElementById('footerHint').textContent = 'Select managers and bands to include, then continue.';
+    } else if (n === 3) {
+      btnBack.style.display = 'inline-flex';
+      btnNext.textContent   = 'Import →';
+      btnNext.disabled      = !allRequiredMapped();
+      document.getElementById('footerHint').textContent = 'Confirm column mapping, then click Import.';
+    } else {
+      btnBack.style.display = 'none';
+      btnNext.style.display = 'none';
+      document.getElementById('footerHint').textContent = 'Import complete.';
+    }
+  }
+
+  function goNext() {
+    if (currentStep === 1 && currentFile) {
+      buildFilterStep();
+      showStep(2);
+    } else if (currentStep === 2) {
+      buildMappingUI();
+      showStep(3);
+    } else if (currentStep === 3) {
+      doImport();
+    }
+  }
+  function goBack() {
+    if (currentStep === 2) showStep(1);
+    if (currentStep === 3) showStep(2);
+  }
+
+  // ── Drag & Drop ────────────────────────────────────────────
+  function onDragOver(e)  { e.preventDefault(); document.getElementById('dropZone').classList.add('dragover'); }
+  function onDragLeave()  { document.getElementById('dropZone').classList.remove('dragover'); }
+  function onDrop(e) {
+    e.preventDefault();
+    document.getElementById('dropZone').classList.remove('dragover');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  }
+
+  // ── File handling ──────────────────────────────────────────
+  function handleFile(file) {
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['csv','xlsx','xls'].includes(ext)) {
+      setStatus('❌ Unsupported file type. Please use .csv, .xlsx, or .xls.', true);
+      return;
+    }
+    currentFile = file;
+    parsedHeaders = []; parsedRows = [];
+
+    document.getElementById('fileBar').classList.add('visible');
+    document.getElementById('fileBarIcon').textContent = ext === 'csv' ? '📄' : '📊';
+    document.getElementById('fileName').textContent    = file.name;
+    document.getElementById('fileMeta').textContent    = `${(file.size/1024).toFixed(1)} KB · ${ext.toUpperCase()}`;
+    document.getElementById('btnNext').disabled = true;
+
+    startProgressAnim('parseBar', 70);
+    setStatus('Parsing file…');
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const wb = ext === 'csv'
+          ? XLSX.read(e.target.result, { type: 'string', raw: false })
+          : XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+
+        const ws   = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        if (!data || data.length < 2) {
+          setStatus('❌ File appears empty or has only a header row.', true);
+          finishProgress('parseBar');
+          return;
+        }
+
+        parsedHeaders = data[0].map(h => String(h||'').trim());
+        parsedRows    = data.slice(1).filter(r => r.some(c => c !== ''));
+
+        finishProgress('parseBar');
+        setStatus(`✅ ${parsedRows.length} data rows detected · ${parsedHeaders.length} columns`);
+        document.getElementById('btnNext').disabled = false;
+        document.getElementById('footerHint').textContent = `${parsedRows.length} rows ready. Click "Next" to map columns.`;
+      } catch(err) {
+        finishProgress('parseBar');
+        setStatus('❌ Could not parse file: ' + err.message, true);
+      }
+    };
+    reader.onerror = () => { setStatus('❌ Failed to read file.', true); };
+    if (ext === 'csv') reader.readAsText(file);
+    else               reader.readAsArrayBuffer(file);
+  }
+
+  // ── Column auto-detection ──────────────────────────────────
+  function autoDetect(headers) {
+    const norm = headers.map(h => h.toLowerCase().trim());
+    const result = {};
+    Object.entries(ALIASES).forEach(([canonical, aliases]) => {
+      let idx = norm.indexOf(canonical);
+      if (idx === -1) aliases.some(a => (idx = norm.indexOf(a)) !== -1);
+      if (idx !== -1) result[canonical] = idx;
+    });
+    return result;
+  }
+
+  function getSampleValue(colIdx) {
+    if (colIdx < 0) return '';
+    const src = filteredRows.length > 0 ? filteredRows : parsedRows;
+    for (const row of src) {
+      const v = String(row[colIdx] || '').trim();
+      if (v) return v;
+    }
+    return '(empty)';
+  }
+
+  // ── Build mapping UI ───────────────────────────────────────
+  function buildMappingUI() {
+    const detected = autoDetect(parsedHeaders);
+    buildMappingRows('reqMappingBody', REQUIRED_FIELDS, detected, true);
+    buildMappingRows('optMappingBody', OPTIONAL_FIELDS, detected, false);
+  }
+
+  function buildMappingRows(tbodyId, fields, detected, required) {
+    const tbody = document.getElementById(tbodyId);
+    tbody.innerHTML = '';
+
+    fields.forEach(field => {
+      const detectedIdx = detected[field.key] !== undefined ? detected[field.key] : -1;
+      const tr = document.createElement('tr');
+
+      // Column 1: field name + description
+      const tdField = document.createElement('td');
+      tdField.innerHTML = `
+        <div class="field-name">
+          ${esc(field.label)}
+          ${required ? '<span class="req-badge">Required</span>' : '<span class="opt-badge">Optional</span>'}
+        </div>
+        <div class="field-desc">${esc(field.desc)}</div>`;
+      tr.appendChild(tdField);
+
+      // Column 2: dropdown
+      const tdSel = document.createElement('td');
+      const sel   = document.createElement('select');
+      sel.className    = 'col-map-sel';
+      sel.id           = `map_${field.key.replace(/\s+/g,'_')}`;
+      sel.dataset.key  = field.key;
+      sel.dataset.req  = required ? '1' : '0';
+
+      const skipOpt = document.createElement('option');
+      skipOpt.value       = '-1';
+      skipOpt.textContent = required ? '— select a column —' : '— skip this field —';
+      sel.appendChild(skipOpt);
+
+      parsedHeaders.forEach((h, i) => {
+        const opt = document.createElement('option');
+        opt.value       = i;
+        opt.textContent = h || `(Column ${i+1})`;
+        sel.appendChild(opt);
+      });
+
+      sel.value = detectedIdx >= 0 ? detectedIdx : '-1';
+      updateSelStyle(sel);
+      sel.addEventListener('change', () => {
+        updateSelStyle(sel);
+        updateSampleCell(field.key, parseInt(sel.value));
+        document.getElementById('btnNext').disabled = !allRequiredMapped();
+      });
+      tdSel.appendChild(sel);
+      tr.appendChild(tdSel);
+
+      // Column 3: sample value
+      const tdSample = document.createElement('td');
+      tdSample.id = `sample_${field.key.replace(/\s+/g,'_')}`;
+      const sv = detectedIdx >= 0 ? getSampleValue(detectedIdx) : '';
+      tdSample.innerHTML = sv
+        ? `<div class="sample-val">e.g. <span>${esc(sv.slice(0,40))}</span></div>`
+        : `<div class="sample-val" style="color:var(--muted2)">—</div>`;
+      tr.appendChild(tdSample);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function updateSelStyle(sel) {
+    const val = parseInt(sel.value);
+    const req = sel.dataset.req === '1';
+    sel.className = 'col-map-sel ' + (
+      val >= 0          ? 'mapped'  :
+      req               ? 'missing' : 'skipped'
+    );
+  }
+
+  function updateSampleCell(fieldKey, colIdx) {
+    const id = `sample_${fieldKey.replace(/\s+/g,'_')}`;
+    const td = document.getElementById(id);
+    if (!td) return;
+    const sv = colIdx >= 0 ? getSampleValue(colIdx) : '';
+    td.innerHTML = sv
+      ? `<div class="sample-val">e.g. <span>${esc(sv.slice(0,40))}</span></div>`
+      : `<div class="sample-val" style="color:var(--muted2)">—</div>`;
+  }
+
+  function allRequiredMapped() {
+    return REQUIRED_FIELDS.every(f => {
+      const sel = document.getElementById(`map_${f.key.replace(/\s+/g,'_')}`);
+      return sel && parseInt(sel.value) >= 0;
+    });
+  }
+
+  // ── Build final columnMapping from UI ─────────────────────
+  function buildColumnMapping() {
+    const map = {};
+    [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS].forEach(f => {
+      const sel = document.getElementById(`map_${f.key.replace(/\s+/g,'_')}`);
+      const val = sel ? parseInt(sel.value) : -1;
+      if (val >= 0) map[f.key] = val;
+    });
+    return map;
+  }
+
+  // ── Import ────────────────────────────────────────────────
+  function doImport() {
+    if (!allRequiredMapped()) return;
+
+    document.getElementById('btnNext').disabled = true;
+    document.getElementById('btnBack').disabled = true;
+    document.getElementById('importSpinner').classList.add('visible');
+    startProgressAnim('importBar', 80);
+
+    const rowsToImport = filteredRows.length > 0 ? filteredRows : parsedRows;
+
+    const payload = {
+      headers:       parsedHeaders,
+      rows:          rowsToImport,
+      fileName:      currentFile.name,
+      columnMapping: buildColumnMapping()
+    };
+
+    google.script.run
+      .withSuccessHandler(onImportDone)
+      .withFailureHandler(onImportError)
+      .processImportData(payload);
+  }
+
+  function onImportDone(result) {
+    finishProgress('importBar');
+    document.getElementById('importSpinner').classList.remove('visible');
+    showStep(4);
+    renderResult(result);
+  }
+
+  function onImportError(err) {
+    finishProgress('importBar');
+    document.getElementById('importSpinner').classList.remove('visible');
+    document.getElementById('btnNext').disabled = false;
+    document.getElementById('btnBack').disabled = false;
+    renderResult({ success: false, error: 'Server error: ' + (err.message || JSON.stringify(err)) });
+    showStep(4);
+  }
+
+  // ── Result rendering ──────────────────────────────────────
+  function renderResult(r) {
+    const el = document.getElementById('resultContent');
+
+    if (!r.success) {
+      el.innerHTML = `
+        <div class="result-box error">
+          <strong>❌ Import failed</strong>
+          <div style="white-space:pre-wrap">${esc(r.error)}</div>
+        </div>
+        <button class="btn-ghost" onclick="resetAll();showStep(1);" style="margin-top:8px">← Start over</button>`;
+      return;
+    }
+
+    // Stats row
+    const hasWarnings = r.warnings && r.warnings.length > 0;
+    const hasErrors   = r.rowErrors && r.rowErrors.length > 0;
+
+    let html = `<div class="result-box success">
+      <strong>✅ Import complete — ${esc(r.batchLabel)}</strong>
+      <div class="stat-row">
+        <div class="stat-item"><div class="stat-val">${r.imported}</div><div class="stat-lbl">Imported</div></div>
+        <div class="stat-item"><div class="stat-val" style="color:var(--green)">${r.newRatingsRows}</div><div class="stat-lbl">New Employees</div></div>
+        ${(r.updatedRatingsRows || 0) > 0 ? `<div class="stat-item"><div class="stat-val" style="color:var(--blue,#1a6ecf)">${r.updatedRatingsRows}</div><div class="stat-lbl">Re-imported</div></div>` : ''}
+        ${r.skipped > 0    ? `<div class="stat-item"><div class="stat-val" style="color:var(--red)">${r.skipped}</div><div class="stat-lbl">Skipped</div></div>` : ''}
+        ${r.batchDupes > 0 ? `<div class="stat-item"><div class="stat-val" style="color:var(--amber)">${r.batchDupes}</div><div class="stat-lbl">In-file Dupes</div></div>` : ''}
+      </div>
+      <div style="margin-top:10px;font-size:12px;">File: <strong>${esc(r.fileName)}</strong> · ${r.totalRows} total rows processed · <strong>${r.imported}</strong> unique records</div>`;
+
+    if (hasWarnings || hasErrors) {
+      html += `<details style="margin-top:8px">
+        <summary style="color:var(--amber)">${(r.warnings||[]).length + (r.rowErrors||[]).length} notice(s) — click to expand</summary>
+        <ul class="error-list">`;
+      (r.rowErrors||[]).forEach(e => { html += `<li>❌ ${esc(e)}</li>`; });
+      (r.warnings||[]).forEach(w  => { html += `<li>⚠️ ${esc(w)}</li>`; });
+      html += `</ul></details>`;
+    }
+
+    html += `</div>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">
+        You can now close this dialog and proceed to the <strong>Ratings</strong> sheet or open <strong>Submit Ratings</strong>.
+      </p>`;
+
+    el.innerHTML = html;
+  }
+
+  // ── Filter step ───────────────────────────────────────────
+  function buildFilterStep() {
+    importColDetected = autoDetect(parsedHeaders);
+    const mgrEmailIdx = importColDetected['manager email'];
+    const mgrNameIdx  = importColDetected['manager name'];
+    const bandIdx     = importColDetected['band'];
+
+    // Build manager list
+    const mgrMap = new Map();  // key → display label
+    parsedRows.forEach(row => {
+      const email = mgrEmailIdx !== undefined ? String(row[mgrEmailIdx] || '').trim() : '';
+      const name  = mgrNameIdx  !== undefined ? String(row[mgrNameIdx]  || '').trim() : '';
+      const key   = email || name;
+      if (key && !mgrMap.has(key)) mgrMap.set(key, name || email);
+    });
+    allImportManagers = Array.from(mgrMap.entries())
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    selImportManagers = new Set(allImportManagers.map(m => m.key));  // all selected by default
+
+    // Build band list
+    const bandSet = new Set();
+    parsedRows.forEach(row => {
+      const b = bandIdx !== undefined ? String(row[bandIdx] || '').trim() : '';
+      if (b) bandSet.add(b);
+    });
+    allImportBands = [...bandSet].sort();
+    selImportBands = new Set(allImportBands);   // all selected by default
+
+    // Render manager checkboxes
+    const mgrList = document.getElementById('mgrFilterList');
+    mgrList.innerHTML = '';
+    if (allImportManagers.length === 0) {
+      document.getElementById('mgrFilterBlock').style.display = 'none';
+    } else {
+      document.getElementById('mgrFilterBlock').style.display = 'block';
+      allImportManagers.forEach(m => {
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:flex;align-items:center;gap:7px;padding:3px 4px;font-size:12px;cursor:pointer;border-radius:4px';
+        lbl.onmouseover = () => lbl.style.background = 'var(--orange-dim)';
+        lbl.onmouseout  = () => lbl.style.background = '';
+        const cb = document.createElement('input');
+        cb.type    = 'checkbox';
+        cb.value   = m.key;
+        cb.checked = true;
+        cb.style.accentColor = 'var(--orange)';
+        cb.onchange = applyImportFilter;
+        lbl.appendChild(cb);
+        const span = document.createElement('span');
+        span.textContent = m.label;
+        span.style.overflow = 'hidden';
+        span.style.textOverflow = 'ellipsis';
+        span.style.whiteSpace = 'nowrap';
+        lbl.appendChild(span);
+        mgrList.appendChild(lbl);
+      });
+    }
+
+    // Render band checkboxes
+    const bandList = document.getElementById('bandFilterList');
+    bandList.innerHTML = '';
+    if (allImportBands.length === 0) {
+      document.getElementById('bandFilterBlock').style.display = 'none';
+    } else {
+      document.getElementById('bandFilterBlock').style.display = 'block';
+      allImportBands.forEach(b => {
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:flex;align-items:center;gap:7px;padding:3px 4px;font-size:12px;cursor:pointer;border-radius:4px';
+        lbl.onmouseover = () => lbl.style.background = 'var(--orange-dim)';
+        lbl.onmouseout  = () => lbl.style.background = '';
+        const cb = document.createElement('input');
+        cb.type    = 'checkbox';
+        cb.value   = b;
+        cb.checked = true;
+        cb.style.accentColor = 'var(--orange)';
+        cb.onchange = applyImportFilter;
+        lbl.appendChild(cb);
+        const span = document.createElement('span');
+        span.textContent = b;
+        lbl.appendChild(span);
+        bandList.appendChild(lbl);
+      });
+    }
+
+    applyImportFilter();
+  }
+
+  /**
+   * BFS over parsedRows to find all row indices under the selected manager keys.
+   * Uses Manager Email column to traverse the tree. Employee Email column (if
+   * present) is used to advance the frontier past depth 1.
+   */
+  function getSubtreeRowIndices(selectedKeys) {
+    const mgrEmailIdx = importColDetected['manager email'];
+
+    if (mgrEmailIdx === undefined) {
+      // No manager email column detected — return all row indices
+      return new Set(parsedRows.map((_, i) => i));
+    }
+
+    // Employee Email: use detected column, or fall back to the first column
+    // (other than Manager Email) that contains @ values — covers files where
+    // the employee's own email column has an unrecognised header.
+    let empEmailIdx = importColDetected['employee email'];
+    if (empEmailIdx === undefined && parsedRows.length > 0) {
+      for (let i = 0; i < parsedHeaders.length; i++) {
+        if (i === mgrEmailIdx) continue;
+        const hasEmail = parsedRows.some(row => {
+          const v = String(row[i] || '').trim();
+          return v.includes('@') && v.includes('.');
+        });
+        if (hasEmail) { empEmailIdx = i; break; }
+      }
+    }
+
+    // Build: normalised managerEmail → [rowIndex]
+    const mgrToRows = {};
+    parsedRows.forEach((row, i) => {
+      const mgr = String(row[mgrEmailIdx] || '').trim().toLowerCase();
+      if (!mgr) return;
+      if (!mgrToRows[mgr]) mgrToRows[mgr] = [];
+      mgrToRows[mgr].push(i);
+    });
+
+    const result   = new Set();
+    const seenRows = new Set();
+    let frontier   = new Set(selectedKeys.map(k => k.toLowerCase()));
+
+    while (frontier.size > 0) {
+      const next = new Set();
+      frontier.forEach(mgrEmail => {
+        (mgrToRows[mgrEmail] || []).forEach(rowIdx => {
+          if (seenRows.has(rowIdx)) return;
+          seenRows.add(rowIdx);
+          result.add(rowIdx);
+
+          // Advance frontier using this employee's own email so we can
+          // traverse the full hierarchy, not just depth 1.
+          if (empEmailIdx !== undefined) {
+            const empEmail = String(parsedRows[rowIdx][empEmailIdx] || '').trim().toLowerCase();
+            if (empEmail && mgrToRows[empEmail]) next.add(empEmail);
+          }
+        });
+      });
+      frontier = next;
+    }
+
+    return result;
+  }
+
+  function applyImportFilter() {
+    const bandIdx = importColDetected['band'];
+
+    selImportManagers = new Set(
+      Array.from(document.querySelectorAll('#mgrFilterList input:checked')).map(cb => cb.value)
+    );
+    selImportBands = new Set(
+      Array.from(document.querySelectorAll('#bandFilterList input:checked')).map(cb => cb.value)
+    );
+
+    const allMgrs  = allImportManagers.length === 0 || selImportManagers.size === allImportManagers.length;
+    const allBands = allImportBands.length    === 0 || selImportBands.size    === allImportBands.length;
+
+    // Get the full subtree row indices for the selected managers
+    const subtreeIndices = allMgrs ? null : getSubtreeRowIndices(Array.from(selImportManagers));
+
+    filteredRows = parsedRows.filter((row, i) => {
+      if (!allMgrs && !subtreeIndices.has(i)) return false;
+      if (!allBands) {
+        const b = bandIdx !== undefined ? String(row[bandIdx] || '').trim() : '';
+        if (!selImportBands.has(b)) return false;
+      }
+      return true;
+    });
+
+    document.getElementById('filterCount').textContent =
+      `${filteredRows.length} of ${parsedRows.length} rows selected for import`;
+    document.getElementById('filterCountRow').style.background =
+      filteredRows.length === 0 ? 'var(--red-bg)' : 'var(--green-bg)';
+    document.getElementById('filterCountRow').style.borderColor =
+      filteredRows.length === 0 ? '#fca5a5' : '#6ee7b7';
+    document.getElementById('filterCountRow').style.color =
+      filteredRows.length === 0 ? 'var(--red)' : '#065f46';
+    document.getElementById('btnNext').disabled = filteredRows.length === 0;
+  }
+
+  function selectAllImportManagers(select) {
+    document.querySelectorAll('#mgrFilterList input').forEach(cb => cb.checked = select);
+    applyImportFilter();
+  }
+
+  function selectAllImportBands(select) {
+    document.querySelectorAll('#bandFilterList input').forEach(cb => cb.checked = select);
+    applyImportFilter();
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  function resetAll() {
+    currentFile = null; parsedHeaders = []; parsedRows = []; filteredRows = [];
+    importColDetected = {}; allImportManagers = []; allImportBands = [];
+    selImportManagers = new Set(); selImportBands = new Set();
+    document.getElementById('fileBar').classList.remove('visible');
+    document.getElementById('fileInput').value = '';
+    document.getElementById('btnNext').disabled = true;
+    document.getElementById('parseProgress').classList.remove('visible');
+    document.getElementById('parseBar').style.width = '0%';
+    setStatus('');
+  }
+
+  function setStatus(msg, isErr) {
+    const el = document.getElementById('parseStatus');
+    el.textContent = msg;
+    el.style.color = isErr ? 'var(--red)' : 'var(--muted)';
+  }
+
+  let progTimer;
+  function startProgressAnim(barId, target) {
+    const bar = document.getElementById(barId);
+    const wrap = bar.parentElement;
+    wrap.classList.add('visible');
+    bar.style.width = '0%';
+    clearInterval(progTimer);
+    let cur = 0;
+    progTimer = setInterval(() => {
+      if (cur >= target) { clearInterval(progTimer); return; }
+      cur = Math.min(cur + 3, target);
+      bar.style.width = cur + '%';
+    }, 40);
+  }
+
+  function finishProgress(barId) {
+    clearInterval(progTimer);
+    document.getElementById(barId).style.width = '100%';
+    setTimeout(() => {
+      const bar = document.getElementById(barId);
+      if (bar) bar.parentElement.classList.remove('visible');
+    }, 600);
+  }
+
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

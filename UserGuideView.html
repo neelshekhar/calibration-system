@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { height: 100%; }
+    :root {
+      --orange: #fc8019; --orange-dim: rgba(252,128,25,.08);
+      --bg: #f5f3ef; --surface: #fff; --border: rgba(0,0,0,.09);
+      --text: #1a1814; --muted: #6b6560; --muted2: #b5afa8;
+      --green: #1a8a4a; --red: #dc2626; --amber: #d97706; --blue: #1a6ecf;
+      --green-bg: #d1fae5; --red-bg: #fee2e2; --amber-bg: #fef3c7; --blue-bg: #dbeafe;
+    }
+    body {
+      font-family: 'Google Sans', Roboto, Arial, sans-serif;
+      font-size: 13px; color: var(--text); background: var(--bg);
+      display: flex; flex-direction: column; height: 100%; overflow: hidden;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      background: var(--text); color: #fff; padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .topbar-title { font-size: 15px; font-weight: 700; }
+    .topbar-title span { color: var(--orange); }
+    .topbar-sub { font-size: 11px; color: rgba(255,255,255,.55); margin-top: 2px; }
+
+    /* ── Nav + Body layout ── */
+    .layout { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Left nav ── */
+    .nav {
+      width: 200px; flex-shrink: 0; background: var(--surface);
+      border-right: 1px solid var(--border); overflow-y: auto; padding: 12px 0;
+    }
+    .nav-item {
+      display: block; padding: 8px 18px; font-size: 12.5px; cursor: pointer;
+      color: var(--muted); border-left: 3px solid transparent; transition: all .12s;
+    }
+    .nav-item:hover { color: var(--text); background: var(--bg); }
+    .nav-item.active { color: var(--orange); border-left-color: var(--orange); font-weight: 600; background: var(--orange-dim); }
+    .nav-sep { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--muted2); padding: 14px 18px 4px; }
+
+    /* ── Content ── */
+    .content { flex: 1; overflow-y: auto; padding: 28px 36px; }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    h2 {
+      font-size: 18px; font-weight: 700; color: var(--text);
+      margin-bottom: 6px; padding-bottom: 10px;
+      border-bottom: 2px solid var(--orange); display: inline-block;
+    }
+    h3 { font-size: 14px; font-weight: 700; color: var(--text); margin: 20px 0 8px; }
+    p  { font-size: 13px; line-height: 1.7; color: var(--muted); margin-bottom: 10px; }
+    ul { padding-left: 18px; margin-bottom: 10px; }
+    li { font-size: 13px; line-height: 1.8; color: var(--muted); }
+    li strong { color: var(--text); }
+    code {
+      font-family: 'Roboto Mono', monospace; font-size: 11.5px;
+      background: #f0ece6; padding: 1px 5px; border-radius: 4px; color: var(--text);
+    }
+
+    /* ── Info cards ── */
+    .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .card-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+    .card-body  { font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+    /* ── Role table ── */
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12.5px; }
+    th {
+      background: #f0ece6; padding: 8px 12px; text-align: left;
+      font-size: 10px; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--border);
+    }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--muted); }
+    td strong { color: var(--text); }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #faf8f5; }
+
+    /* ── Step list ── */
+    .steps { counter-reset: step; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+    .step {
+      display: flex; gap: 14px; align-items: flex-start;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px;
+    }
+    .step-num {
+      counter-increment: step;
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--orange); color: #fff;
+      font-size: 12px; font-weight: 700; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .step-body { flex: 1; }
+    .step-title { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+    .step-desc  { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+    /* ── Alert boxes ── */
+    .alert {
+      border-radius: 8px; padding: 12px 16px; margin: 14px 0;
+      font-size: 12.5px; line-height: 1.6;
+    }
+    .alert-title { font-weight: 700; margin-bottom: 4px; }
+    .alert.warn  { background: var(--amber-bg); border: 1px solid #fde68a; color: #92400e; }
+    .alert.info  { background: var(--blue-bg);  border: 1px solid #bfdbfe; color: #1e40af; }
+    .alert.tip   { background: var(--green-bg); border: 1px solid #6ee7b7; color: #065f46; }
+    .alert.red   { background: var(--red-bg);   border: 1px solid #fca5a5; color: var(--red); }
+
+    /* ── Rating chips ── */
+    .chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin: 2px; }
+    .chip-op   { background: #FFF3E0; color: #E65100; }
+    .chip-ee   { background: #E8F5E9; color: #1B5E20; }
+    .chip-me   { background: #E3F2FD; color: #0D47A1; }
+    .chip-mse  { background: #FFF8E1; color: #827717; }
+    .chip-dnme { background: #FFEBEE; color: #B71C1C; }
+
+    /* ── Footer ── */
+    .footer {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 10px 24px; display: flex; align-items: center;
+      justify-content: flex-end; flex-shrink: 0;
+    }
+    button {
+      padding: 7px 20px; border-radius: 6px; font-size: 13px;
+      font-weight: 600; cursor: pointer; border: none;
+    }
+    .btn-ghost { background: #f0ece6; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #e5e0d8; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">📖 <span>Calibration System</span> — User Guide</div>
+    <div class="topbar-sub">Annual Performance Calibration · Built on Google Workspace</div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- Nav -->
+  <div class="nav">
+    <div class="nav-sep">Getting Started</div>
+    <div class="nav-item active" onclick="showSection('overview')">Overview</div>
+    <div class="nav-item" onclick="showSection('roles')">Roles & Access</div>
+    <div class="nav-item" onclick="showSection('workflow')">Calibration Workflow</div>
+    <div class="nav-sep">Reference</div>
+    <div class="nav-item" onclick="showSection('ratings')">Rating Scale</div>
+    <div class="nav-item" onclick="showSection('distribution')">Distribution Targets</div>
+    <div class="nav-item" onclick="showSection('meeting')">Meeting Mode</div>
+    <div class="nav-sep">Important</div>
+    <div class="nav-item" onclick="showSection('confidentiality')">⚠️ Confidentiality</div>
+    <div class="nav-item" onclick="showSection('admin')">HR Admin Setup</div>
+    <div class="nav-item" onclick="showSection('faq')">FAQ</div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- Overview -->
+    <div class="section active" id="s-overview">
+      <h2>Overview</h2>
+      <p>The Calibration System is a multi-level performance rating workflow built entirely inside Google Sheets. It replaces disconnected spreadsheets with a governed, access-controlled, and auditable process.</p>
+
+      <div class="card-grid">
+        <div class="card">
+          <div class="card-title" style="color:var(--orange)">📂 Import</div>
+          <div class="card-body">HR Admin uploads the HRIS employee export (CSV or XLSX). The system auto-detects columns, lets you map them, and builds the employee database.</div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--orange)">⚖️ Rate</div>
+          <div class="card-body">L1 managers submit ratings for their direct reports. L2 directors review and override. L3 VPs do the final lock. HR BPs can edit at any stage.</div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--orange)">📊 Monitor</div>
+          <div class="card-body">The Live Distribution Sidebar shows real-time Top/Core/Low % with soft target warnings. The Projector View is a full-screen Web App for calibration meetings.</div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--orange)">🔒 Lock & Export</div>
+          <div class="card-body">L3 panelists lock departments to freeze ratings. HR Admin runs Lock All to close the cycle. Final ratings are exported to a timestamped sheet.</div>
+        </div>
+      </div>
+
+      <div class="alert tip">
+        <div class="alert-title">Quick start for panelists</div>
+        Open the spreadsheet → click <strong>⚖️ Calibration Tools</strong> in the menu → click <strong>Submit Ratings</strong>.
+      </div>
+    </div>
+
+    <!-- Roles -->
+    <div class="section" id="s-roles">
+      <h2>Roles &amp; Access</h2>
+      <p>Every user must be logged into a Google account. Access is determined by which column your email appears in on the <code>Access_Control</code> sheet.</p>
+
+      <table>
+        <thead><tr><th>Role</th><th>What they can do</th><th>Scope</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>L1 — Manager</strong></td>
+            <td>Submit ratings for direct reports</td>
+            <td>Own direct reports only</td>
+          </tr>
+          <tr>
+            <td><strong>L2 — Director</strong></td>
+            <td>Override L1 ratings; view full org subtree</td>
+            <td>Full org subtree (2 levels deep)</td>
+          </tr>
+          <tr>
+            <td><strong>L3 — VP</strong></td>
+            <td>Final override; lock departments</td>
+            <td>Full org (all levels)</td>
+          </tr>
+          <tr>
+            <td><strong>HR BP</strong></td>
+            <td>Edit at any level, override L3 locks, view by manager</td>
+            <td>Company-wide</td>
+          </tr>
+          <tr>
+            <td><strong>HR Admin</strong></td>
+            <td>Import data, manage access, configure cycle, Lock All, export</td>
+            <td>Company-wide + system settings</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Scope Toggle (L1, L2, L3)</h3>
+      <p>When you open Submit Ratings, you'll see two buttons at the top:</p>
+      <ul>
+        <li><strong>👤 My Direct Reports</strong> — shows only the people who report directly to you (depth 1)</li>
+        <li><strong>🌳 My Full Span</strong> — shows your entire org subtree based on your role level</li>
+      </ul>
+      <p>You can switch between them at any time. Ratings submitted in either view are saved to the same place.</p>
+
+      <div class="alert info">
+        <div class="alert-title">How hierarchy is built</div>
+        The system infers the org tree from the <strong>Manager Email</strong> column in the imported employee data. There is no separate hierarchy table — if your email matches an employee's Manager Email, they are your direct report.
+      </div>
+    </div>
+
+    <!-- Workflow -->
+    <div class="section" id="s-workflow">
+      <h2>Calibration Workflow</h2>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">HR Admin imports employee data</div>
+            <div class="step-desc">Calibration Tools → Upload &amp; Import Employee Data. Upload your HRIS export (CSV or XLSX). Map columns in the wizard. The system creates employee records and initialises blank rating rows.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">HR Admin sends L1 invite emails</div>
+            <div class="step-desc">Calibration Tools → Send L1 Invite Emails. Each L1 manager receives an email with a link to the spreadsheet and their direct report count.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">L1 managers submit ratings</div>
+            <div class="step-desc">Open Submit Ratings. Select a rating (OP/EE/ME/MSE/DNME) for each direct report. Click Submit. Managers can re-open and edit until L2 review begins.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">L2 directors review &amp; override</div>
+            <div class="step-desc">L2 panelists open Submit Ratings and switch to <strong>Full Span</strong> to see their entire org. They can override any L1 rating. Overridden rows are tagged OVR.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <div class="step-title">L3 VPs do final calibration &amp; lock</div>
+            <div class="step-desc">L3 panelists review their full department. When satisfied, they open Lock Department Ratings, select departments, and click Lock. Locked ratings cannot be edited by L1/L2.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <div class="step-title">HR Admin closes the cycle</div>
+            <div class="step-desc">When all departments are locked, HR Admin clicks Admin: Lock All (Close Cycle) to set the cycle status to LOCKED. Then Export Final Ratings creates a summary sheet for HRIS upload.</div>
+          </div>
+        </div>
+      </div>
+
+      <h3>Final Rating Priority</h3>
+      <p>The system computes a single <strong>Final_Rating</strong> for each employee using this priority chain:</p>
+      <p style="text-align:center;font-size:13px;margin:12px 0">
+        <strong>HR BP override</strong> → <strong>L3 rating</strong> → <strong>L2 rating</strong> → <strong>L1 rating</strong> → <strong>HRIS baseline</strong>
+      </p>
+      <p>The highest-priority non-empty rating wins. HR BP overrides are always final.</p>
+    </div>
+
+    <!-- Ratings -->
+    <div class="section" id="s-ratings">
+      <h2>Rating Scale</h2>
+      <p>Five rating codes are used across all levels:</p>
+
+      <table>
+        <thead><tr><th>Code</th><th>Label</th><th>Tier</th><th>Soft Target</th></tr></thead>
+        <tbody>
+          <tr><td><span class="chip chip-op">OP</span></td><td>Outstanding Performer</td><td>Top</td><td>~15%</td></tr>
+          <tr><td><span class="chip chip-ee">EE</span></td><td>Exceeds Expectations</td><td>Top</td><td>~15%</td></tr>
+          <tr><td><span class="chip chip-me">ME</span></td><td>Meets Expectations</td><td>Core</td><td>~60%</td></tr>
+          <tr><td><span class="chip chip-mse">MSE</span></td><td>Meets Some Expectations</td><td>Low</td><td>~7%</td></tr>
+          <tr><td><span class="chip chip-dnme">DNME</span></td><td>Does Not Meet Expectations</td><td>Low</td><td>~3%</td></tr>
+        </tbody>
+      </table>
+
+      <div class="alert info">
+        <div class="alert-title">Override flags</div>
+        When an L2 panelist changes an L1 rating, the row is tagged <strong>OVR</strong> in the Submit Ratings view. This is visible to L3 and HR BP for review.
+      </div>
+    </div>
+
+    <!-- Distribution -->
+    <div class="section" id="s-distribution">
+      <h2>Distribution Targets</h2>
+      <p>The system tracks three tier groups and compares actuals against soft targets at all times.</p>
+
+      <table>
+        <thead><tr><th>Tier</th><th>Codes</th><th>Target</th><th>Status indicator</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Top</strong></td><td>OP + EE</td><td>~30%</td><td>🟢 within 2% · 🟡 within 5% · 🔴 beyond 5%</td></tr>
+          <tr><td><strong>Core</strong></td><td>ME</td><td>~60%</td><td>🟢 within 2% · 🟡 within 5% · 🔴 beyond 5%</td></tr>
+          <tr><td><strong>Low</strong></td><td>MSE + DNME</td><td>~10%</td><td>🟢 within 2% · 🟡 within 5% · 🔴 beyond 5%</td></tr>
+        </tbody>
+      </table>
+
+      <p>These are <strong>soft targets only</strong> — the system shows warnings but never blocks submission. Targets are stored in the <code>Config</code> sheet and can be updated by HR Admin before the cycle opens.</p>
+
+      <div class="alert warn">
+        <div class="alert-title">Distribution is based on Final_Rating</div>
+        The distribution chart counts employees by their current Final_Rating (not raw L1/L2/L3 ratings). Unrated employees are excluded from percentage calculations.
+      </div>
+    </div>
+
+    <!-- Meeting Mode -->
+    <div class="section" id="s-meeting">
+      <h2>Meeting Mode</h2>
+
+      <h3>Live Distribution Sidebar</h3>
+      <p>During calibration meetings, HR Admin or HR BP opens <strong>📊 Open Live Distribution Sidebar</strong> from the menu. This opens a panel inside Google Sheets showing:</p>
+      <ul>
+        <li>Real-time Top/Core/Low % with target status indicators</li>
+        <li>Per-rating breakdown (OP/EE/ME/MSE/DNME counts)</li>
+        <li>Filter dropdowns: Dept, Designation, Band, Location</li>
+        <li>Auto-refresh every 30 seconds with a countdown timer</li>
+      </ul>
+
+      <h3>Projector View (Web App)</h3>
+      <p>The Projector View is a full-screen Web App designed for display on a meeting room screen. To use it:</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Deploy the Web App (one-time setup)</div>
+            <div class="step-desc">In Apps Script: Deploy → New deployment → Web App → Execute as: Me → Access: Anyone with Google account → Deploy.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Get the URL</div>
+            <div class="step-desc">Click <strong>🖥️ Open Projector View</strong> in the menu. Copy the URL shown in the dialog.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Open on the room display</div>
+            <div class="step-desc">Paste the URL in a browser on the projector/TV. The page auto-refreshes every 60 seconds and shows the full distribution + employee table with filter controls.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confidentiality -->
+    <div class="section" id="s-confidentiality">
+      <h2>⚠️ Confidentiality</h2>
+
+      <div class="alert red">
+        <div class="alert-title">The underlying spreadsheet is visible behind modal dialogs</div>
+        When someone opens Submit Ratings, Lock Ratings, or any other modal, the Google Sheet remains visible in the background. This is a fundamental limitation of Google Workspace — modal dialogs overlay but do not hide the sheet. If someone has the spreadsheet URL, they can close the modal and browse the data directly.
+      </div>
+
+      <h3>What this means in practice</h3>
+      <ul>
+        <li>Anyone with the <strong>spreadsheet link</strong> can see the <code>Ratings</code> tab, including L1/L2/L3 ratings entered so far</li>
+        <li>L1 panelists who can see the sheet may be able to see other employees' ratings (not just their own team)</li>
+        <li>The modals enforce <em>write access</em> correctly — panelists cannot submit ratings for employees outside their scope — but <em>read access</em> to the raw sheet is not restricted by the system</li>
+      </ul>
+
+      <h3>How to maintain confidentiality</h3>
+
+      <div class="alert tip">
+        <div class="alert-title">✅ Best practice: Use the Projector View for meetings</div>
+        The <strong>Projector View (Web App URL)</strong> opens in a completely separate browser tab with no spreadsheet visible. Use this on shared screens during calibration meetings instead of the sheet itself. Only share the Web App URL with meeting participants — not the spreadsheet link.
+      </div>
+
+      <div class="alert info">
+        <div class="alert-title">For panelist rating sessions</div>
+        If you want L1/L2/L3 panelists to only interact via the modals without seeing raw data: <strong>do not share the spreadsheet link</strong>. Instead, share only the spreadsheet via Google Sheets' "Commenter" access (not Editor). They will be prompted to open the modal from the Calibration Tools menu, but cannot freely edit cells. Note: they can still view cell values if they have any access level.
+      </div>
+
+      <div class="alert warn">
+        <div class="alert-title">True data isolation is not possible within Google Sheets</div>
+        If strict read-level confidentiality is required (e.g., panelists must not see any ratings data), consider keeping the spreadsheet private to HR Admin only, and collecting ratings via a separate Google Form or the Web App endpoint. This system is designed for trust-based calibration where panelists are expected to be professional with data they can see.
+      </div>
+
+      <h3>During a live calibration meeting</h3>
+      <ul>
+        <li>Use the <strong>Projector View Web App</strong> on the room display — not the sheet</li>
+        <li>The facilitator (HR) can have the sheet open privately on their own screen to operate filters</li>
+        <li>Do not share your screen if it shows the raw <code>Ratings</code> tab</li>
+        <li>Minimise the sheet and keep only the sidebar or projector view visible to participants</li>
+      </ul>
+    </div>
+
+    <!-- Admin Setup -->
+    <div class="section" id="s-admin">
+      <h2>HR Admin Setup</h2>
+
+      <h3>First-time setup</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Run Setup</div>
+            <div class="step-desc">Calibration Tools → Admin: Setup / Reset Sheets. Creates all 8 required tabs (Config, Access_Control, Ratings, etc.) if they don't exist.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Configure the cycle</div>
+            <div class="step-desc">In the <code>Config</code> sheet: set <code>Cycle_Name</code>, <code>L1_Open</code>, <code>L1_Close</code>, <code>L2_Open</code>, <code>L3_Open</code> dates. Set distribution targets (Top/Core/Low %).</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Add panelists</div>
+            <div class="step-desc">Calibration Tools → Admin: Manage Access Control. Add emails under the correct role (L1, L2, L3, HR BP, HR Admin). At least one HR Admin is required.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">Import employees</div>
+            <div class="step-desc">Calibration Tools → Upload &amp; Import Employee Data. Upload HRIS export, map columns, import. Employee records and blank rating rows are created automatically.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <div class="step-title">Deploy Projector as Web App</div>
+            <div class="step-desc">In Apps Script (Extensions → Apps Script): Deploy → New Deployment → Web App → Execute as: Me → Access: Anyone with Google account. Copy the URL for use during meetings.</div>
+          </div>
+        </div>
+      </div>
+
+      <h3>Running the System Health Check</h3>
+      <p>Calibration Tools → 🩺 System Health Check — runs 7 automated checks: sheets, config keys, access control, employee data, ratings coverage, distribution status, and audit log. Useful before a calibration meeting or after a fresh setup.</p>
+    </div>
+
+    <!-- FAQ -->
+    <div class="section" id="s-faq">
+      <h2>FAQ</h2>
+
+      <h3>Can I submit ratings for employees outside my direct team?</h3>
+      <p>No. The system checks your email against the Manager Email column in the employee data. If you're L1, you can only submit for your direct reports. L2 can submit within their subtree. HR BP can submit for anyone.</p>
+
+      <h3>What happens if the same employee is imported twice?</h3>
+      <p>Last row wins. The previous record is marked <code>Row_Status = SUPERSEDED</code> in the Employee_Master_Raw sheet and is excluded from active calibration. No data is deleted.</p>
+
+      <h3>Can I change a rating after submitting?</h3>
+      <p>Yes — re-open Submit Ratings, select a new rating, and submit again. The system overwrites your previous rating and logs the change. Exception: if an L3 has locked the employee's record, only HR BP can make changes.</p>
+
+      <h3>What does "OVR" mean in the rating table?</h3>
+      <p>OVR (Override) appears on an employee's row when their L2 rating differs from their L1 rating. It's an indicator for reviewers to see where the calibration panel made a change.</p>
+
+      <h3>Can I re-import employees if the HRIS data changes?</h3>
+      <p>Yes. Each import creates a new batch. Old records are superseded, new ones are activated. The Ratings sheet is seeded for new employees only — existing rating rows are never overwritten by an import.</p>
+
+      <h3>The Projector View shows an error — what do I do?</h3>
+      <p>The Web App must be deployed first: Apps Script → Deploy → New Deployment → Web App → Execute as: Me → Access: Anyone with Google account. If already deployed, check that you've shared the correct URL (it starts with <code>https://script.google.com/</code>).</p>
+
+      <h3>Who can unlock an employee after L3 locking?</h3>
+      <p>Only HR BP and HR Admin roles. Use the Submit Ratings panel — HR BP can still rate locked employees. To programmatically unlock, HR Admin can call <code>unlockEmployee(empId)</code> from Apps Script directly.</p>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /layout -->
+
+<div class="footer">
+  <button class="btn-ghost" onclick="google.script.host.close()">Close</button>
+</div>
+
+<script>
+  function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('s-' + id).classList.add('active');
+    event.currentTarget.classList.add('active');
+  }
+</script>
+</body>
+</html>
